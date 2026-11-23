@@ -1,4 +1,4 @@
-package com.Akimitsu.unscroll
+package app.unscroll
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.Akimitsu.unscroll.ui.theme.UnscrollTheme
+import app.unscroll.ui.theme.UnscrollTheme
 
 private val Teal = Color(0xFF005C55)
 private val Ink = Color(0xFF0B1C30)

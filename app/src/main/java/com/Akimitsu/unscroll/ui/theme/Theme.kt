@@ -1,4 +1,4 @@
-package com.Akimitsu.unscroll.ui.theme
+package app.unscroll.ui.theme
 
 import android.app.Activity
 import android.os.Build

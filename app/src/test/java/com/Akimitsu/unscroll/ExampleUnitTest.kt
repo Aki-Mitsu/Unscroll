@@ -1,4 +1,4 @@
-package com.Akimitsu.unscroll
+package app.unscroll
 
 import org.junit.Test
 

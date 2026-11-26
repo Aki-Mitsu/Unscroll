@@ -1,7 +1,6 @@
 package app.unscroll.ui.dashboard
 
-import app.unscroll.ui.theme.*
-
+import app.unscroll.ui.theme.Teal
 import androidx.compose.ui.graphics.Color
 
 internal data class AppUsage(
@@ -14,6 +13,8 @@ internal data class AppUsage(
     val allTime: String,
     val mobileTime: String,
     val wifiTime: String,
-    val progress: Float,
+    val allProgress: Float,
+    val mobileProgress: Float,
+    val wifiProgress: Float,
     val tint: Color = Teal
 )

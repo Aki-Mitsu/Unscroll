@@ -2,6 +2,7 @@ package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.theme.*
 import app.unscroll.ui.theme.NumericFamily
+import app.unscroll.domain.detection.DetectionConfig
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun MeterCard(onBreak: () -> Unit, paused: Boolean, onPause: () -> Unit) {
+internal fun MeterCard(
+    onBreak: () -> Unit,
+    paused: Boolean,
+    onPause: () -> Unit,
+    config: DetectionConfig
+) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
             .border(1.dp, Outline, RoundedCornerShape(16.dp)).padding(16.dp),
@@ -77,7 +83,12 @@ internal fun MeterCard(onBreak: () -> Unit, paused: Boolean, onPause: () -> Unit
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("ⓘ", color = Amber, fontSize = 18.sp)
-                Text("TikTok active · Gentle reminder sent at 15m", color = Ink, fontSize = 14.sp, lineHeight = 20.sp)
+                Text(
+                    "Configured: check every ${config.samplingIntervalSeconds}s · Active at ${config.activeRateKbPerMinute} KB/min · Reset after ${config.idleGapMinutes}m idle",
+                    color = Ink,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

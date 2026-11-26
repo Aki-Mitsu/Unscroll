@@ -1,6 +1,7 @@
 package app.unscroll.ui.alerts
 
 import app.unscroll.ui.theme.*
+import app.unscroll.domain.detection.DetectionConfig
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun AlertsScreen(modifier: Modifier = Modifier) {
+internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig) {
     var snoozed by remember { mutableStateOf(false) }
     var markedFalse by remember { mutableStateOf(false) }
 
@@ -50,6 +51,11 @@ internal fun AlertsScreen(modifier: Modifier = Modifier) {
                 Text("Escalating alerts", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                 Text("3 stages", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
+            Text(
+                "Detection settings: ${config.activeRateKbPerMinute} KB/min, ${config.samplingIntervalSeconds}s sampling, ${config.idleGapMinutes}m idle reset.",
+                color = Muted,
+                fontSize = 13.sp
+            )
             AlertStage("♧", "Gentle reminder", "Silent notification banner", "15 min", GreenContainer, Color(0xFF315A55))
             AlertStage("◷", "Focus alarm", "Haptic chime via AlarmManager", "25 min", AmberContainer, Color(0xFF522C00))
             AlertStage("Ⅱ", "Take a break screen", "Full-screen pause prompt", "35 min", Color(0xFFFFDAD6), Color(0xFF93000B))

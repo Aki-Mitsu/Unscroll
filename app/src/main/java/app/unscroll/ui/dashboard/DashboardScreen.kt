@@ -2,6 +2,7 @@ package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.alerts.AlertsScreen
 import app.unscroll.ui.budgets.BudgetsScreen
+import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.theme.*
 
@@ -43,12 +44,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 
 @Composable
 internal fun Dashboard() {
+    val context = LocalContext.current
+    var detectionConfig by remember { mutableStateOf(SettingsPreferences.load(context)) }
     var paused by remember { mutableStateOf(false) }
     var breakStarted by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableIntStateOf(0) }
@@ -66,8 +70,15 @@ internal fun Dashboard() {
             TopBar(paused)
             when (selectedNav) {
                 1 -> BudgetsScreen(Modifier.weight(1f))
-                2 -> AlertsScreen(Modifier.weight(1f))
-                3 -> SettingsScreen(Modifier.weight(1f))
+                2 -> AlertsScreen(Modifier.weight(1f), detectionConfig)
+                3 -> SettingsScreen(
+                    modifier = Modifier.weight(1f),
+                    config = detectionConfig,
+                    onConfigChange = { updated ->
+                        detectionConfig = updated
+                        SettingsPreferences.save(context, updated)
+                    }
+                )
                 else -> Column(
                     Modifier
                         .weight(1f)
@@ -78,7 +89,8 @@ internal fun Dashboard() {
                     MeterCard(
                         onBreak = { breakStarted = true },
                         paused = paused,
-                        onPause = { paused = !paused }
+                        onPause = { paused = !paused },
+                        config = detectionConfig
                     )
                     NetworkBudgets()
                     MonitoredApps(selectedFilter, onFilter = { selectedFilter = it })

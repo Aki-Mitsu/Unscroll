@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            UnscrollTheme(dynamicColor = false) {
+            UnscrollTheme(darkTheme = false, dynamicColor = false) {
                 Dashboard()
             }
         }

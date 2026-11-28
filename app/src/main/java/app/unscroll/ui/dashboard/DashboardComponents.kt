@@ -59,7 +59,7 @@ internal fun MeterCard(
             Column(Modifier.weight(1f)) {
                 Text("Doomscroll Meter", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Session time is estimated from network activity",
+                    "Session time uses foreground app activity; data totals may be delayed.",
                     color = Muted,
                     fontSize = 14.sp,
                     maxLines = 2,
@@ -78,9 +78,36 @@ internal fun MeterCard(
                 drawArc(Track, 180f, 180f, false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
                 drawArc(Teal, 180f, 180f * (sessionMinutes / 35f).coerceIn(0f, 1f), false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 2.dp)) {
-                Text("${sessionMinutes}m", color = Ink, fontFamily = NumericFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 36.sp)
-                Text("${todayBytes?.let(::formatUsage) ?: "Unavailable"} today across tracked apps", color = Muted, fontFamily = NumericFamily, fontSize = 12.sp, lineHeight = 16.sp)
+            Column(
+                modifier = Modifier.width(224.dp).padding(bottom = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "${sessionMinutes}m",
+                    color = Ink,
+                    fontFamily = NumericFamily,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
+                    lineHeight = 36.sp
+                )
+                Text(
+                    todayBytes?.let(::formatUsage) ?: "Unavailable",
+                    color = Muted,
+                    fontFamily = NumericFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "today across tracked apps",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -96,7 +123,7 @@ internal fun MeterCard(
             ) {
                 Text("ⓘ", color = Amber, fontSize = 18.sp)
                 Text(
-                    "Configured: check every ${config.samplingIntervalSeconds}s · Active at ${config.activeRateKbPerMinute} KB/min · Reset after ${config.idleGapMinutes}m idle",
+                    "Check every ${config.samplingIntervalSeconds}s · End after ${config.idleGapMinutes}m idle",
                     color = Ink,
                     fontSize = 13.sp,
                     lineHeight = 18.sp

@@ -51,6 +51,9 @@ internal object NetworkUsageRepository {
         Target("Facebook", listOf("com.facebook.katana", "com.facebook.lite"))
     )
 
+    fun isMonitoredPackage(packageName: String): Boolean =
+        targets.any { target -> packageName in target.packageNames }
+
     fun hasUsageAccess(context: Context): Boolean = runCatching {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
             ?: return false

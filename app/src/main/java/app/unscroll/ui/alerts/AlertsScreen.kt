@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import app.unscroll.alerts.AlertNotificationReceiver
 import app.unscroll.data.local.preferences.AlertPreferences
 import app.unscroll.domain.detection.DetectionConfig
@@ -60,6 +59,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
     var focusAlarm by remember { mutableStateOf(AlertPreferences.enabled(context, AlertPreferences.FOCUS_ALARM)) }
     var breakPrompt by remember { mutableStateOf(AlertPreferences.enabled(context, AlertPreferences.BREAK_PROMPT)) }
     var reminderAt by remember { mutableStateOf(AlertPreferences.testReminderAt(context)) }
+    var reminderFeedback by remember { mutableStateOf<String?>(null) }
 
     fun refreshReminder() {
         reminderAt = AlertPreferences.testReminderAt(context)
@@ -67,14 +67,17 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
 
     fun scheduleTestReminderAndRefresh() {
         scheduleTestReminder(context)
+        reminderFeedback = "Test reminder scheduled for about one minute from now. Android may delay it."
         refreshReminder()
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) scheduleTestReminderAndRefresh() else {
-            Toast.makeText(context, "Allow notifications to receive the test reminder.", Toast.LENGTH_LONG).show()
+        if (granted) {
+            scheduleTestReminderAndRefresh()
+        } else {
+            reminderFeedback = "Allow notifications to receive the test reminder."
         }
         refreshReminder()
     }
@@ -149,7 +152,11 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    if (reminderAt > System.currentTimeMillis()) "Test reminder is scheduled." else "No test reminder is scheduled.",
+                    reminderFeedback ?: if (reminderAt > System.currentTimeMillis()) {
+                        "Test reminder is scheduled."
+                    } else {
+                        "No test reminder is scheduled."
+                    },
                     color = Ink,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
@@ -173,6 +180,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
                     if (reminderAt > System.currentTimeMillis()) {
                         androidx.compose.material3.TextButton(onClick = {
                             AlertNotificationReceiver.cancel(context)
+                            reminderFeedback = "Test reminder canceled."
                             refreshReminder()
                         }) { Text("Cancel", color = Teal, fontSize = 12.sp) }
                     }
@@ -186,12 +194,12 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
                 StatusPill("Start from Home", Soft, Muted)
             }
             Text(
-                "Start monitoring from Home to sample Android's per-app network totals. These readings can be delayed, so session reminders are estimates.",
+                "Start monitoring from Home. Session timing follows foreground app events; notification delivery depends on Android permission, channel, and battery settings.",
                 color = Muted,
                 fontSize = 13.sp
             )
             Text(
-                "Current detection setup: ${config.activeRateKbPerMinute} KB/min · ${config.samplingIntervalSeconds}s checks · ${config.idleGapMinutes}m idle reset",
+                "Current timing setup: ${config.samplingIntervalSeconds}s checks · ${config.idleGapMinutes}m idle reset. Each enabled threshold can notify once per session.",
                 color = Muted,
                 fontSize = 12.sp
             )
@@ -201,11 +209,6 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
 
 private fun scheduleTestReminder(context: Context) {
     AlertNotificationReceiver.schedule(context, 60_000L)
-    Toast.makeText(
-        context,
-        "Test notification scheduled for about one minute from now. Android may delay it.",
-        Toast.LENGTH_LONG
-    ).show()
 }
 
 private fun Context.notificationsEnabled(): Boolean =

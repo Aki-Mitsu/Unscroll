@@ -5,8 +5,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.Manifest
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import app.unscroll.MainActivity
 import app.unscroll.R
 import app.unscroll.data.local.preferences.AlertPreferences
@@ -14,13 +17,35 @@ import app.unscroll.data.local.preferences.AlertPreferences
 internal object SessionAlertNotifier {
     private const val CHANNEL_ID = "unscroll_session_alerts"
 
-    fun show(context: Context, stage: String, minutes: Int) {
-        if (!AlertPreferences.enabled(context, stage)) return
+    fun canPostNotifications(context: Context): Boolean {
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return false
+
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !manager.areNotificationsEnabled()) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
+        }
+        return true
+    }
+
+    fun show(context: Context, stage: String, minutes: Int): Boolean {
+        if (!AlertPreferences.enabled(context, stage) || !canPostNotifications(context)) return false
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Session reminders", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Reminders based on detected app network activity" }
+                    .apply { description = "Reminders based on detected foreground app sessions" }
             )
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -46,6 +71,7 @@ internal object SessionAlertNotifier {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
         )
+        return true
     }
 
     const val SESSION_NOTIFICATION_BASE = 600

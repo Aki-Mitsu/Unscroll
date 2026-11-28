@@ -3,6 +3,8 @@ package app.unscroll.ui.dashboard
 import app.unscroll.ui.theme.*
 import app.unscroll.ui.theme.NumericFamily
 import app.unscroll.domain.detection.DetectionConfig
+import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.data.network.UsageSnapshot
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,9 +43,12 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun MeterCard(
     onBreak: () -> Unit,
-    paused: Boolean,
-    onPause: () -> Unit,
-    config: DetectionConfig
+    monitoring: Boolean,
+    onToggleMonitoring: () -> Unit,
+    config: DetectionConfig,
+    sessionMinutes: Int,
+    todayBytes: Long?,
+    enabledAlerts: List<Boolean>
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
@@ -51,12 +56,19 @@ internal fun MeterCard(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text("Doomscroll Meter", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Estimated from active feed traffic", color = Muted, fontSize = 14.sp)
+                Text(
+                    "Session time is estimated from network activity",
+                    color = Muted,
+                    fontSize = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            Spacer(Modifier.width(8.dp))
             Surface(color = AmberContainer, shape = CircleShape) {
-                Text("◷  18m session", color = OnAmberContainer, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                Text(if (monitoring) "● Monitoring" else "○ Paused", color = OnAmberContainer, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
         Box(Modifier.fillMaxWidth().height(144.dp), contentAlignment = Alignment.BottomCenter) {
@@ -64,17 +76,17 @@ internal fun MeterCard(
                 val strokeWidth = 14.dp.toPx()
                 val arcSize = Size(size.width - strokeWidth, size.height * 2 - strokeWidth)
                 drawArc(Track, 180f, 180f, false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-                drawArc(Teal, 180f, 122f, false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+                drawArc(Teal, 180f, 180f * (sessionMinutes / 35f).coerceIn(0f, 1f), false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 2.dp)) {
-                Text("1h 42m", color = Ink, fontFamily = NumericFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 36.sp)
-                Text("318 / 550 MB today", color = Muted, fontFamily = NumericFamily, fontSize = 12.sp, lineHeight = 16.sp)
+                Text("${sessionMinutes}m", color = Ink, fontFamily = NumericFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 36.sp)
+                Text("${todayBytes?.let(::formatUsage) ?: "Unavailable"} today across tracked apps", color = Muted, fontFamily = NumericFamily, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Threshold("15m", "Remind", true, Modifier.weight(1f))
-            Threshold("25m", "Alarm", false, Modifier.weight(1f))
-            Threshold("35m", "Break", false, Modifier.weight(1f))
+            Threshold("15m", "Remind", enabledAlerts.getOrElse(0) { true }, Modifier.weight(1f))
+            Threshold("25m", "Alarm", enabledAlerts.getOrElse(1) { true }, Modifier.weight(1f))
+            Threshold("35m", "Break", enabledAlerts.getOrElse(2) { true }, Modifier.weight(1f))
         }
         Surface(color = SurfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
             Row(
@@ -99,12 +111,12 @@ internal fun MeterCard(
                 colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = OnPrimary)
             ) { Text("Take 5m break", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             Surface(
-                modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onPause),
+                modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggleMonitoring),
                 color = Card, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Outline)
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (paused) "▶" else "Ⅱ", color = Teal, fontSize = 16.sp)
-                    Text(if (paused) "Resume" else "Pause", color = Teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+                    Text(if (monitoring) "Ⅱ" else "▶", color = Teal, fontSize = 16.sp)
+                    Text(if (monitoring) "Pause monitor" else "Start monitor", color = Teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -125,15 +137,53 @@ private fun Threshold(time: String, label: String, active: Boolean, modifier: Mo
 }
 
 @Composable
-internal fun NetworkBudgets() {
+internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?) {
+    val mobileBytes = snapshot?.mobileBytes
+    val wifiBytes = snapshot?.wifiBytes
+    val mobileProgress = mobileBytes?.let {
+        (it.toDouble() / (config.mobileDailyCapMb * 1024.0 * 1024.0)).toFloat().coerceIn(0f, 1f)
+    } ?: 0f
+    val wifiProgress = wifiBytes?.let {
+        (it.toDouble() / (config.wifiDailyCapMb * 1024.0 * 1024.0)).toFloat().coerceIn(0f, 1f)
+    } ?: 0f
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Network budgets", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text("Study Zone active", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("Tracked app budgets", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (config.studyZoneEnabled) "Study Zone on" else "Study Zone off", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BudgetCard("Mobile Data", "94 MB", "of 150 MB · ₱14.10 est.", 0.63f, "▮", Modifier.weight(1f))
-            BudgetCard("Wi-Fi", "224 MB", "of 400 MB · Campus", 0.56f, "wifi", Modifier.weight(1f))
+            BudgetCard(
+                "Mobile Data",
+                mobileBytes?.let(::formatUsage) ?: "—",
+                when {
+                    snapshot == null -> "Check Usage Access"
+                    mobileBytes == null -> "Unavailable on this device"
+                    else -> "of ${config.mobileDailyCapMb} MB"
+                },
+                mobileProgress,
+                "▮",
+                Modifier.weight(1f)
+            )
+            BudgetCard(
+                "Wi-Fi",
+                wifiBytes?.let(::formatUsage) ?: "—",
+                when {
+                    snapshot == null -> "Check Usage Access"
+                    wifiBytes == null -> "Unavailable on this device"
+                    else -> "base ${config.wifiDailyCapMb} MB"
+                },
+                wifiProgress,
+                "wifi",
+                Modifier.weight(1f)
+            )
+        }
+        if (config.studyZoneEnabled) {
+            Text(
+                "Study Zone allowance on saved networks: ${config.studyZoneWifiCapMb} MB/day.",
+                color = Muted,
+                fontSize = 12.sp
+            )
         }
     }
 }
@@ -186,65 +236,6 @@ private fun BudgetCard(title: String, amount: String, detail: String, progress: 
 private fun ProgressTrack(progress: Float, height: androidx.compose.ui.unit.Dp = 6.dp) {
     Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(Track)) {
         Box(Modifier.fillMaxWidth(progress).height(height).clip(CircleShape).background(Teal))
-    }
-}
-
-@Composable
-internal fun MonitoredApps(filter: Int, onFilter: (Int) -> Unit) {
-    val apps = listOf(
-        AppUsage("TikTok", "▶", "240 KB/min · Active 18m", "184 MB", "52 MB", "132 MB", "~58m scroll", "~16m scroll", "~42m scroll", .74f, .69f, .66f, Amber),
-        AppUsage("Instagram", "◎", "Idle · Last active 42m ago", "94 MB", "28 MB", "66 MB", "~29m scroll", "~9m scroll", "~20m scroll", .47f, .56f, .44f),
-        AppUsage("Facebook", "f", "Idle · Within budget", "40 MB", "14 MB", "26 MB", "~15m scroll", "~5m scroll", "~10m scroll", .27f, .28f, .26f)
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Monitored apps", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text("3 active", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceContainerLow).border(1.dp, Outline, RoundedCornerShape(12.dp)).padding(4.dp)) {
-            listOf("All", "Mobile", "Wi-Fi").forEachIndexed { index, label ->
-                val selected = filter == index
-                Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (selected) Card else Color.Transparent)
-                        .then(if (selected) Modifier.border(1.dp, Outline, RoundedCornerShape(8.dp)) else Modifier)
-                        .clickable { onFilter(index) }.padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text(label, color = if (selected) Teal else Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
-            }
-        }
-        apps.forEach { app ->
-            val usage = when (filter) { 1 -> app.mobile; 2 -> app.wifi; else -> app.all }
-            val time = when (filter) { 1 -> app.mobileTime; 2 -> app.wifiTime; else -> app.allTime }
-            val progress = when (filter) { 1 -> app.mobileProgress; 2 -> app.wifiProgress; else -> app.allProgress }
-            AppCard(app, usage, time, progress)
-        }
-    }
-}
-
-@Composable
-private fun AppCard(app: AppUsage, usage: String, time: String, progress: Float) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (app.name == "TikTok") AmberContainer else GreenContainer),
-                    contentAlignment = Alignment.Center
-                ) { Text(app.icon, color = app.tint, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                Column {
-                    Text(app.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(app.status, color = if (app.name == "TikTok") Amber else Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(usage, color = Ink, fontFamily = NumericFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(time, color = Muted, fontSize = 11.sp)
-            }
-        }
-        ProgressTrack(progress)
     }
 }
 

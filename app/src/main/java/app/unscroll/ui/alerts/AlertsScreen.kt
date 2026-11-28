@@ -96,7 +96,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Alerts", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Choose which reminders Unscroll should use when session monitoring is connected.",
+                "Choose which reminders to send while the Home monitor is running.",
                 color = Muted,
                 fontSize = 13.sp
             )
@@ -113,7 +113,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
                 }
                 SettingsDivider()
                 AlertStage(
-                    "Focus alarm", "Haptic reminder at 25 minutes", "25 min",
+                    "Focus alarm", "Notification at 25 minutes", "25 min",
                     focusAlarm, AmberContainer, Color(0xFF522C00)
                 ) {
                     focusAlarm = it
@@ -129,7 +129,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
                 }
             }
             Text(
-                "These options are saved on this device. They will trigger automatically after the session monitor is connected.",
+                "These options are saved on this device and checked against estimated session duration while monitoring runs.",
                 color = Muted,
                 fontSize = 12.sp
             )
@@ -183,10 +183,10 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Session activity", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                StatusPill("Not connected", Soft, Muted)
+                StatusPill("Start from Home", Soft, Muted)
             }
             Text(
-                "Real app triggers will appear here when session detection is connected. No sample activity is shown.",
+                "Start monitoring from Home to sample Android's per-app network totals. These readings can be delayed, so session reminders are estimates.",
                 color = Muted,
                 fontSize = 13.sp
             )

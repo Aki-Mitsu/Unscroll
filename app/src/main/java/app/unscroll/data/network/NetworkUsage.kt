@@ -1,0 +1,140 @@
+package app.unscroll.data.network
+
+import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.os.Process
+import java.util.Calendar
+
+internal data class MonitoredAppUsage(
+    val name: String,
+    val packageName: String?,
+    val installed: Boolean,
+    val mobileBytes: Long?,
+    val wifiBytes: Long?
+) {
+    val totalBytes: Long?
+        get() = if (mobileBytes != null && wifiBytes != null) mobileBytes + wifiBytes else null
+}
+
+internal data class UsageSnapshot(
+    val apps: List<MonitoredAppUsage>,
+    val sampledAtMillis: Long
+) {
+    private val installedApps: List<MonitoredAppUsage>
+        get() = apps.filter { it.installed }
+
+    val hasInstalledApps: Boolean get() = installedApps.isNotEmpty()
+    val mobileAvailable: Boolean
+        get() = hasInstalledApps && installedApps.all { it.mobileBytes != null }
+    val wifiAvailable: Boolean
+        get() = hasInstalledApps && installedApps.all { it.wifiBytes != null }
+
+    val mobileBytes: Long?
+        get() = if (mobileAvailable) installedApps.sumOf { it.mobileBytes ?: 0L } else null
+    val wifiBytes: Long?
+        get() = if (wifiAvailable) installedApps.sumOf { it.wifiBytes ?: 0L } else null
+    val totalBytes: Long?
+        get() = if (mobileBytes != null && wifiBytes != null) mobileBytes!! + wifiBytes!! else null
+}
+
+internal object NetworkUsageRepository {
+    private data class Target(val name: String, val packageNames: List<String>)
+
+    // Package visibility is limited to these known official and Lite variants.
+    private val targets = listOf(
+        Target("TikTok", listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")),
+        Target("Instagram", listOf("com.instagram.android", "com.instagram.lite")),
+        Target("Facebook", listOf("com.facebook.katana", "com.facebook.lite"))
+    )
+
+    fun hasUsageAccess(context: Context): Boolean = runCatching {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        appOps.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    fun queryToday(context: Context): UsageSnapshot {
+        check(hasUsageAccess(context)) { "Usage Access is not enabled." }
+        val manager = context.getSystemService(Context.NETWORK_STATS_SERVICE) as? NetworkStatsManager
+            ?: throw IllegalStateException("Android network statistics are unavailable.")
+        val start = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = System.currentTimeMillis()
+
+        val apps = targets.map { target ->
+            val packages = target.packageNames.mapNotNull { packageName ->
+                findUid(context, packageName)?.let { packageName to it }
+            }
+            if (packages.isEmpty()) {
+                MonitoredAppUsage(target.name, null, false, 0L, 0L)
+            } else {
+                val uids = packages.map { it.second }.distinct()
+                MonitoredAppUsage(
+                    target.name,
+                    packages.first().first,
+                    true,
+                    queryNetworkBytes(manager, ConnectivityManager.TYPE_MOBILE, uids, start, end),
+                    queryNetworkBytes(manager, ConnectivityManager.TYPE_WIFI, uids, start, end)
+                )
+            }
+        }
+        return UsageSnapshot(apps, end)
+    }
+
+    private fun findUid(context: Context, packageName: String): Int? = try {
+        context.packageManager.getApplicationInfo(packageName, 0).uid
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun queryNetworkBytes(
+        manager: NetworkStatsManager,
+        networkType: Int,
+        uids: List<Int>,
+        start: Long,
+        end: Long
+    ): Long? = try {
+        uids.sumOf { uid -> queryUidBytes(manager, networkType, uid, start, end) }
+    } catch (_: Exception) {
+        // Some Android builds reject a network type or UID query. Preserve that
+        // as unavailable instead of displaying a false zero.
+        null
+    }
+
+    private fun queryUidBytes(
+        manager: NetworkStatsManager,
+        networkType: Int,
+        uid: Int,
+        start: Long,
+        end: Long
+    ): Long {
+        var total = 0L
+        val stats = manager.queryDetailsForUid(networkType, null, start, end, uid)
+        try {
+            val bucket = NetworkStats.Bucket()
+            while (stats.hasNextBucket()) {
+                if (stats.getNextBucket(bucket)) {
+                    total += bucket.rxBytes + bucket.txBytes
+                }
+            }
+        } finally {
+            stats.close()
+        }
+        return total
+    }
+}

@@ -1,20 +1,27 @@
 package app.unscroll.ui.dashboard
 
+import app.unscroll.data.network.MonitoredAppUsage
 import app.unscroll.ui.theme.Teal
 import androidx.compose.ui.graphics.Color
 
 internal data class AppUsage(
     val name: String,
+    val budgetKey: String,
     val icon: String,
-    val status: String,
-    val all: String,
-    val mobile: String,
-    val wifi: String,
-    val allTime: String,
-    val mobileTime: String,
-    val wifiTime: String,
-    val allProgress: Float,
-    val mobileProgress: Float,
-    val wifiProgress: Float,
+    val installed: Boolean,
+    val mobileBytes: Long?,
+    val wifiBytes: Long?,
     val tint: Color = Teal
-)
+) {
+    val totalBytes: Long?
+        get() = if (mobileBytes != null && wifiBytes != null) mobileBytes + wifiBytes else null
+}
+
+internal fun MonitoredAppUsage.toDisplay(icon: String, tint: Color = Teal, key: String): AppUsage =
+    AppUsage(name, key, icon, installed, mobileBytes, wifiBytes, tint)
+
+internal fun formatUsage(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> String.format(java.util.Locale.ROOT, "%.0f KB", bytes / 1024.0)
+    else -> "$bytes B"
+}

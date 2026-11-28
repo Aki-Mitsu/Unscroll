@@ -3,8 +3,27 @@ package app.unscroll.ui.dashboard
 import app.unscroll.ui.alerts.AlertsScreen
 import app.unscroll.ui.budgets.BudgetsScreen
 import app.unscroll.data.local.preferences.SettingsPreferences
+import app.unscroll.data.local.preferences.BudgetPreferences
+import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.theme.*
+import app.unscroll.data.network.NetworkUsageRepository
+import app.unscroll.data.network.UsageSnapshot
+import app.unscroll.data.local.preferences.MonitoringPreferences
+import app.unscroll.data.local.preferences.AlertPreferences
+import app.unscroll.monitoring.UsageMonitoringService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import java.util.concurrent.Executors
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +73,84 @@ import androidx.compose.foundation.Canvas
 internal fun Dashboard() {
     val context = LocalContext.current
     var detectionConfig by remember { mutableStateOf(SettingsPreferences.load(context)) }
-    var paused by remember { mutableStateOf(false) }
+    var budgetConfig by remember { mutableStateOf(BudgetPreferences.load(context)) }
+    var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
+    var usageMessage by remember { mutableStateOf("Checking Usage Access…") }
+    var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
     var breakStarted by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableIntStateOf(0) }
     var selectedNav by remember { mutableIntStateOf(0) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+
+    fun refreshUsage() {
+        if (!NetworkUsageRepository.hasUsageAccess(context)) {
+            usageSnapshot = null
+            usageMessage = "Usage Access is required"
+            return
+        }
+        usageMessage = "Loading today's readings…"
+        executor.execute {
+            val result = runCatching { NetworkUsageRepository.queryToday(context) }
+            Handler(Looper.getMainLooper()).post {
+                val snapshot = result.getOrNull()
+                usageSnapshot = snapshot
+                usageMessage = when {
+                    snapshot == null -> "Check Usage Access and this phone's network statistics support"
+                    !snapshot.hasInstalledApps -> "Install TikTok, Instagram, or Facebook to read usage"
+                    !snapshot.mobileAvailable || !snapshot.wifiAvailable ->
+                        "Some network totals aren't available on this phone"
+                    else -> "Totals can differ from Android's Data usage screen"
+                }
+            }
+        }
+    }
+
+    val lifecycleOwner = context as? LifecycleOwner
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                detectionConfig = SettingsPreferences.load(context)
+                budgetConfig = BudgetPreferences.load(context)
+                monitoring = MonitoringPreferences.isRunning(context)
+                refreshUsage()
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+    DisposableEffect(context, executor) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                monitoring = MonitoringPreferences.isRunning(context)
+                refreshUsage()
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(UsageMonitoringService.ACTION_SAMPLE_UPDATED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+            executor.shutdownNow()
+        }
+    }
+
+    fun toggleMonitoring() {
+        val start = !monitoring
+        if (start && !NetworkUsageRepository.hasUsageAccess(context)) {
+            selectedNav = 3
+            return
+        }
+        val intent = Intent(context, UsageMonitoringService::class.java)
+            .setAction(if (start) UsageMonitoringService.ACTION_START else UsageMonitoringService.ACTION_STOP)
+        runCatching {
+            if (start && Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(context, intent)
+            else context.startService(intent)
+        }.onSuccess { monitoring = start }
+            .onFailure { usageMessage = "Monitoring could not start. Check permissions in Settings." }
+    }
 
     Box(
         Modifier.fillMaxSize().background(Canvas),
@@ -67,9 +161,18 @@ internal fun Dashboard() {
                 .background(Canvas)
                 .padding(WindowInsets.systemBars.asPaddingValues())
         ) {
-            TopBar(paused)
+            TopBar(!monitoring)
             when (selectedNav) {
-                1 -> BudgetsScreen(Modifier.weight(1f))
+                1 -> BudgetsScreen(
+                    modifier = Modifier.weight(1f),
+                    config = budgetConfig,
+                    usage = usageSnapshot,
+                    onOpenSettings = { selectedNav = 3 },
+                    onConfigChange = { updated ->
+                        budgetConfig = updated
+                        BudgetPreferences.save(context, updated)
+                    }
+                )
                 2 -> AlertsScreen(Modifier.weight(1f), detectionConfig)
                 3 -> SettingsScreen(
                     modifier = Modifier.weight(1f),
@@ -80,20 +183,30 @@ internal fun Dashboard() {
                     }
                 )
                 else -> Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                    Modifier.weight(1f).verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     MeterCard(
                         onBreak = { breakStarted = true },
-                        paused = paused,
-                        onPause = { paused = !paused },
-                        config = detectionConfig
+                        monitoring = monitoring,
+                        onToggleMonitoring = ::toggleMonitoring,
+                        config = detectionConfig,
+                        sessionMinutes = MonitoringPreferences.sessionMinutes(context),
+                        todayBytes = usageSnapshot?.totalBytes,
+                        enabledAlerts = AlertPreferences.stages().map { AlertPreferences.enabled(context, it) }
                     )
-                    NetworkBudgets()
-                    MonitoredApps(selectedFilter, onFilter = { selectedFilter = it })
+                    Text(usageMessage, color = Muted, fontSize = 12.sp)
+                    if (!NetworkUsageRepository.hasUsageAccess(context)) {
+                        Text("Open Settings to grant Usage Access.", color = Teal, fontSize = 13.sp,
+                            modifier = Modifier.clickable { selectedNav = 3 }.padding(top = 0.dp))
+                    }
+                    NetworkBudgets(budgetConfig, usageSnapshot)
+                    MonitoredApps(
+                        budgetConfig, usageSnapshot, selectedFilter,
+                        onFilter = { selectedFilter = it },
+                        onOpenSettings = { selectedNav = 3 }
+                    )
                     if (breakStarted) {
                         Surface(color = InverseSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -101,12 +214,8 @@ internal fun Dashboard() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    "5-minute break timer started. Step away from the feed.",
-                                    color = InverseOnSurface,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Text("5-minute break timer started. Step away from the feed.",
+                                    color = InverseOnSurface, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { breakStarted = false }) {
                                     Text("Dismiss", color = InversePrimary, fontSize = 12.sp)
                                 }
@@ -135,7 +244,10 @@ private fun TopBar(paused: Boolean) {
             }
             Column {
                 Text("Unscroll", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp)
-                Text("Today, Nov 23", color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
+                Text(
+                    java.text.SimpleDateFormat("'Today, 'MMM d", java.util.Locale.getDefault()).format(java.util.Date()),
+                    color = Muted, fontSize = 11.sp, lineHeight = 14.sp
+                )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

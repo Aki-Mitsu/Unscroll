@@ -51,9 +51,15 @@ class UsageMonitoringService : Service() {
             MonitoringPreferences.setRunning(this, true)
             handler?.removeCallbacks(sampleRunnable)
             handler?.post(sampleRunnable)
-        } catch (_: SecurityException) {
+        } catch (_: Exception) {
             MonitoringPreferences.setRunning(this, false)
+            MonitoringPreferences.setStatus(
+                this,
+                "Monitoring couldn't start. Check Usage Access, notifications, and this phone's background settings."
+            )
+            sendBroadcast(Intent(ACTION_SAMPLE_UPDATED).setPackage(packageName))
             stopSelf()
+            return START_NOT_STICKY
         }
         return START_STICKY
     }

@@ -28,10 +28,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -57,7 +55,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 
 @Composable
-internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig) {
+internal fun AlertPreferencesSection(modifier: Modifier = Modifier, config: DetectionConfig) {
     val context = LocalContext.current
     var gentleReminder by remember { mutableStateOf(AlertPreferences.enabled(context, AlertPreferences.GENTLE_REMINDER)) }
     var focusAlarm by remember { mutableStateOf(AlertPreferences.enabled(context, AlertPreferences.FOCUS_ALARM)) }
@@ -124,8 +122,7 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
     }
 
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+        modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

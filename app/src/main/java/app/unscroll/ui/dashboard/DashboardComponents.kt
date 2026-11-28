@@ -274,7 +274,7 @@ internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceAround
     ) {
-        listOf("⌂" to "Home", "▤" to "Budgets", "♧" to "Alerts", "☷" to "Settings").forEachIndexed { index, item ->
+        listOf("⌂" to "Home", "▤" to "Budgets", "☷" to "Settings").forEachIndexed { index, item ->
             val isSelected = selected == index
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -289,16 +289,12 @@ internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         .background(if (isSelected) GreenContainer else Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (index == 2) {
-                        BellIcon(color = if (isSelected) OnGreenContainer else Muted)
-                    } else {
-                        Text(
-                            item.first,
-                            color = if (isSelected) OnGreenContainer else Muted,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    Text(
+                        item.first,
+                        color = if (isSelected) OnGreenContainer else Muted,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 Text(
                     item.second,

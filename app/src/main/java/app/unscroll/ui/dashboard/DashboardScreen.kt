@@ -1,6 +1,5 @@
 package app.unscroll.ui.dashboard
 
-import app.unscroll.ui.alerts.AlertsScreen
 import app.unscroll.ui.budgets.BudgetsScreen
 import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.data.local.preferences.BudgetPreferences
@@ -170,7 +169,7 @@ internal fun Dashboard() {
     fun toggleMonitoring() {
         val start = !monitoring
         if (start && !NetworkUsageRepository.hasUsageAccess(context)) {
-            selectedNav = 3
+            selectedNav = 2
             return
         }
         val intent = Intent(context, UsageMonitoringService::class.java)
@@ -222,14 +221,14 @@ internal fun Dashboard() {
                     usage = usageSnapshot,
                     refreshingUsage = refreshingUsage,
                     onRefreshUsage = ::refreshUsage,
-                    onOpenSettings = { selectedNav = 3 },
+                    onOpenSettings = { selectedNav = 2 },
                     onConfigChange = { updated ->
                         budgetConfig = updated
                         BudgetPreferences.save(context, updated)
                     }
                 )
-                2 -> AlertsScreen(Modifier.weight(1f), detectionConfig)
-                3 -> SettingsScreen(
+                
+                2 -> SettingsScreen(
                     modifier = Modifier.weight(1f),
                     config = detectionConfig,
                     onConfigChange = { updated ->
@@ -268,13 +267,13 @@ internal fun Dashboard() {
                     }
                     if (!NetworkUsageRepository.hasUsageAccess(context)) {
                         Text("Open Settings to grant Usage Access.", color = Teal, fontSize = 13.sp,
-                            modifier = Modifier.clickable { selectedNav = 3 }.padding(top = 0.dp))
+                            modifier = Modifier.clickable { selectedNav = 2 }.padding(top = 0.dp))
                     }
                     NetworkBudgets(budgetConfig, usageSnapshot)
                     MonitoredApps(
                         budgetConfig, usageSnapshot, selectedFilter,
                         onFilter = { selectedFilter = it },
-                        onOpenSettings = { selectedNav = 3 }
+                        onOpenSettings = { selectedNav = 2 }
                     )
 
                 }

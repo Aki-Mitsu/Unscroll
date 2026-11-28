@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import app.unscroll.alerts.SessionAlertNotifier
+import app.unscroll.ui.alerts.AlertPreferencesSection
 import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.ui.theme.*
 
@@ -186,6 +187,8 @@ internal fun SettingsScreen(
                 )
             }
         }
+
+        AlertPreferencesSection(config = config)
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Soft)

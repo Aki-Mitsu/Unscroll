@@ -107,7 +107,7 @@ internal fun SettingsScreen(
             ) {
                 SettingsPermissionRow(
                     "Usage Access",
-                    "Required to read app usage statistics",
+                    "Required to read foreground app events for session timing and app usage access",
                     usageAccessGranted,
                     "Set up",
                     if (usageAccessGranted) SuccessContainer else AmberContainer,
@@ -118,7 +118,7 @@ internal fun SettingsScreen(
                 SettingsDivider()
                 SettingsPermissionRow(
                     "Notifications",
-                    "Allows Unscroll to send reminders",
+                    "Required for 15, 25, and 35 minute reminders. If denied, session timing continues without reminders.",
                     notificationsGranted,
                     if (notificationRequestDenied) "Open settings" else "Set up",
                     if (notificationsGranted) SuccessContainer else AmberContainer,
@@ -163,7 +163,7 @@ internal fun SettingsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Detection Engine", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Changes save automatically and the dashboard and Alerts screen show the current configuration.",
+                "Sessions use foreground app events from Usage Access. Network totals can arrive late and are used only for informational budgets.",
                 color = Muted,
                 fontSize = 13.sp
             )
@@ -171,16 +171,6 @@ internal fun SettingsScreen(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp))
             ) {
-                SettingsControl(
-                    "Activity threshold",
-                    "Minimum data rate counted as active scrolling",
-                    "${config.activeRateKbPerMinute} KB/min",
-                    canDecrease = config.activeRateKbPerMinute > 50,
-                    canIncrease = config.activeRateKbPerMinute < 1_000,
-                    onDecrease = { onConfigChange(config.copy(activeRateKbPerMinute = config.activeRateKbPerMinute - 50)) },
-                    onIncrease = { onConfigChange(config.copy(activeRateKbPerMinute = config.activeRateKbPerMinute + 50)) }
-                )
-                SettingsDivider()
                 SettingsControl(
                     "Sampling interval",
                     "How often usage should be checked",
@@ -210,7 +200,7 @@ internal fun SettingsScreen(
         ) {
             Text("On-device monitoring", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Usage statistics and these preferences are stored locally. Monitoring readings will become live when the background monitor is connected.",
+                "Keep Usage Access enabled and monitoring running for session timing. Android may delay or limit background work, especially under battery saving or device-specific restrictions. Per-app network totals are estimates, may be unavailable, and can differ from Android's Data usage screen. Budgets do not block app traffic.",
                 color = Muted,
                 fontSize = 13.sp
             )

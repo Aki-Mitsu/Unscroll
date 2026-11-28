@@ -68,14 +68,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
-
 @Composable
 internal fun Dashboard() {
     val context = LocalContext.current
     var detectionConfig by remember { mutableStateOf(SettingsPreferences.load(context)) }
     var budgetConfig by remember { mutableStateOf(BudgetPreferences.load(context)) }
     var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
-    var usageMessage by remember { mutableStateOf("Checking Usage Access…") }
+    var usageMessage by remember { mutableStateOf("Checking Android network totals…") }
+    var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
     var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
     var breakStarted by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableIntStateOf(0) }
@@ -112,6 +112,7 @@ internal fun Dashboard() {
                 detectionConfig = SettingsPreferences.load(context)
                 budgetConfig = BudgetPreferences.load(context)
                 monitoring = MonitoringPreferences.isRunning(context)
+                monitoringStatus = MonitoringPreferences.status(context)
                 refreshUsage()
             }
         }
@@ -122,6 +123,7 @@ internal fun Dashboard() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
                 monitoring = MonitoringPreferences.isRunning(context)
+                monitoringStatus = MonitoringPreferences.status(context)
                 refreshUsage()
             }
         }
@@ -148,8 +150,16 @@ internal fun Dashboard() {
         runCatching {
             if (start && Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(context, intent)
             else context.startService(intent)
-        }.onSuccess { monitoring = start }
-            .onFailure { usageMessage = "Monitoring could not start. Check permissions in Settings." }
+        }.onSuccess {
+            monitoring = start
+            monitoringStatus = if (start) {
+                "Checking Usage Access and foreground app activity…"
+            } else {
+                "Monitoring is stopped."
+            }
+        }.onFailure {
+            monitoringStatus = "Monitoring could not start. Check notification permission and Android Settings."
+        }
     }
 
     Box(
@@ -195,6 +205,11 @@ internal fun Dashboard() {
                         sessionMinutes = MonitoringPreferences.sessionMinutes(context),
                         todayBytes = usageSnapshot?.totalBytes,
                         enabledAlerts = AlertPreferences.stages().map { AlertPreferences.enabled(context, it) }
+                    )
+                    Text(
+                        if (monitoring) monitoringStatus else "Session monitoring is stopped.",
+                        color = Muted,
+                        fontSize = 12.sp
                     )
                     Text(usageMessage, color = Muted, fontSize = 12.sp)
                     if (!NetworkUsageRepository.hasUsageAccess(context)) {

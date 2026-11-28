@@ -53,6 +53,11 @@ internal fun BudgetsScreen(
                 Text("Daily budgets", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                 Text("${config.totalDailyCapMb} MB cap", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
+            Text(
+                "Android may update per-app network totals late. Compare them with the device Data usage screen; that screen is authoritative. These budget limits only display targets and never restrict app traffic.",
+                color = Muted,
+                fontSize = 13.sp
+            )
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -186,12 +191,27 @@ private fun AppLimitCard(
         BudgetProgress(reading?.totalBytes?.let {
             (it.toDouble() / (cap.coerceAtLeast(1) * 1024.0 * 1024.0)).toFloat()
         } ?: 0f)
-        Row(
-            Modifier.fillMaxWidth().border(width = 0.5.dp, color = Outline, shape = RoundedCornerShape(1.dp)).padding(top = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Mobile: ${reading?.mobileBytes?.let(::formatUsage) ?: "—"}", color = Muted, fontSize = 11.sp)
-            Text("Wi-Fi: ${reading?.wifiBytes?.let(::formatUsage) ?: "—"}", color = Muted, fontSize = 11.sp)
+        Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Outline))
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Mobile: ${reading?.mobileBytes?.let(::formatUsage) ?: "—"}",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+                Text(
+                    "Wi-Fi: ${reading?.wifiBytes?.let(::formatUsage) ?: "—"}",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Outline))
         }
     }
 }

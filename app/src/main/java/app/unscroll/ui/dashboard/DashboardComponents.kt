@@ -277,22 +277,36 @@ internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         listOf("⌂" to "Home", "▤" to "Budgets", "♧" to "Alerts", "☷" to "Settings").forEachIndexed { index, item ->
             val isSelected = selected == index
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(index) }.padding(vertical = 4.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Open ${item.second}") { onSelect(index) }
+                    .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(
-                    Modifier.clip(CircleShape).background(if (isSelected) GreenContainer else Color.Transparent)
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    Modifier.size(width = 56.dp, height = 32.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) GreenContainer else Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
                     if (index == 2) {
-                    BellIcon(color = if (isSelected) OnGreenContainer else Muted)
-                } else {
-                    Text(item.first, color = if (isSelected) OnGreenContainer else Muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        BellIcon(color = if (isSelected) OnGreenContainer else Muted)
+                    } else {
+                        Text(
+                            item.first,
+                            color = if (isSelected) OnGreenContainer else Muted,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-                }
-                Text(item.second, color = if (isSelected) Teal else Muted, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium)
+                Text(
+                    item.second,
+                    color = if (isSelected) Teal else Muted,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1
+                )
             }
         }
     }

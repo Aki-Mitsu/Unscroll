@@ -1,12 +1,16 @@
 package app.unscroll.ui.alerts
 
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.provider.Settings
 import app.unscroll.alerts.AlertNotificationReceiver
 import app.unscroll.data.local.preferences.AlertPreferences
+import app.unscroll.monitoring.UsageMonitoringService
+import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.ui.theme.*
 
@@ -60,9 +64,20 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
     var breakPrompt by remember { mutableStateOf(AlertPreferences.enabled(context, AlertPreferences.BREAK_PROMPT)) }
     var reminderAt by remember { mutableStateOf(AlertPreferences.testReminderAt(context)) }
     var reminderFeedback by remember { mutableStateOf<String?>(null) }
+    var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
+    var sessionActive by remember { mutableStateOf(MonitoringPreferences.isActive(context)) }
+    var sessionMinutes by remember { mutableStateOf(MonitoringPreferences.sessionMinutes(context)) }
+    var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
 
     fun refreshReminder() {
         reminderAt = AlertPreferences.testReminderAt(context)
+    }
+
+    fun refreshMonitoring() {
+        monitoring = MonitoringPreferences.isRunning(context)
+        sessionActive = MonitoringPreferences.isActive(context)
+        sessionMinutes = MonitoringPreferences.sessionMinutes(context)
+        monitoringStatus = MonitoringPreferences.status(context)
     }
 
     fun scheduleTestReminderAndRefresh() {
@@ -85,10 +100,27 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
     val lifecycleOwner = context as? LifecycleOwner
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshReminder()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshReminder()
+                refreshMonitoring()
+            }
         }
         lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                refreshMonitoring()
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(UsageMonitoringService.ACTION_SAMPLE_UPDATED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
     Column(
@@ -191,15 +223,31 @@ internal fun AlertsScreen(modifier: Modifier = Modifier, config: DetectionConfig
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Session activity", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                StatusPill("Start from Home", Soft, Muted)
+                StatusPill(
+                    if (!monitoring) "Stopped" else if (sessionActive) "Session active" else "Monitoring",
+                    if (monitoring) GreenContainer else Soft,
+                    if (monitoring) Color(0xFF315A55) else Muted
+                )
             }
             Text(
-                "Start monitoring from Home. Session timing follows foreground app events; notification delivery depends on Android permission, channel, and battery settings.",
+                when {
+                    !monitoring -> "Start monitoring from Home to enable session alerts."
+                    sessionActive -> "Current monitored app session: $sessionMinutes min."
+                    else -> "Monitoring is running. No monitored social app is currently in the foreground."
+                },
+                color = Ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                monitoringStatus.ifBlank {
+                    "Session timing follows foreground app events; notification delivery depends on Android notification and battery settings."
+                },
                 color = Muted,
                 fontSize = 13.sp
             )
             Text(
-                "Current timing setup: ${config.samplingIntervalSeconds}s checks · ${config.idleGapMinutes}m idle reset. Each enabled threshold can notify once per session.",
+                "Checks every ${config.samplingIntervalSeconds}s · session ends after ${config.idleGapMinutes}m idle. Each enabled threshold can notify once per session.",
                 color = Muted,
                 fontSize = 12.sp
             )

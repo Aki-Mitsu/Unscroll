@@ -48,10 +48,17 @@ internal object SessionAlertNotifier {
                     .apply { description = "Reminders based on detected foreground app sessions" }
             )
         }
+        val openAppIntent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply {
+                if (stage == AlertPreferences.BREAK_PROMPT) {
+                    putExtra(EXTRA_SHOW_BREAK_INTERVENTION, true)
+                }
+            }
         val pendingIntent = PendingIntent.getActivity(
             context,
             minutes,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val message = when (stage) {
@@ -74,5 +81,6 @@ internal object SessionAlertNotifier {
         return true
     }
 
+    const val EXTRA_SHOW_BREAK_INTERVENTION = "app.unscroll.extra.SHOW_BREAK_INTERVENTION"
     const val SESSION_NOTIFICATION_BASE = 600
 }

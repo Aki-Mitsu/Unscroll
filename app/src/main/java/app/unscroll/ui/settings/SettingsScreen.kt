@@ -2,7 +2,6 @@ package app.unscroll.ui.settings
 
 import android.app.ActivityManager
 import android.app.AppOpsManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +10,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import app.unscroll.alerts.SessionAlertNotifier
 import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.ui.theme.*
 
@@ -61,16 +61,7 @@ internal fun SettingsScreen(
 
     fun refreshPermissionStatus() {
         usageAccessGranted = context.hasUsageAccess()
-        val notificationManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val appNotificationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.N ||
-            notificationManager.areNotificationsEnabled()
-        notificationsGranted = appNotificationsEnabled &&
-            (Build.VERSION.SDK_INT < 33 ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED)
+        notificationsGranted = SessionAlertNotifier.canPostNotifications(context)
         batteryUnrestricted = context.isBatteryUnrestricted()
         backgroundUsageAllowed = context.isBackgroundUsageAllowed()
     }
@@ -137,23 +128,26 @@ internal fun SettingsScreen(
                 SettingsDivider()
                 SettingsPermissionRow(
                     "Battery optimization",
-                    "Allow Unscroll to ignore Android battery optimization",
+                    "Optional: reduce battery limits that may delay background monitoring. This does not guarantee every phone will keep the service running.",
                     batteryUnrestricted,
-                    "Set up",
+                    "Review",
                     if (batteryUnrestricted) SuccessContainer else AmberContainer,
                     if (batteryUnrestricted) OnSuccessContainer else OnAmberContainer,
-                    grantedLabel = "Unrestricted"
+                    grantedLabel = "Unrestricted",
+                    deniedLabel = "System default"
                 ) {
                     context.openBatteryOptimizationSettings()
                 }
                 SettingsDivider()
                 SettingsPermissionRow(
                     title = "Background usage",
-                    description = "Allow Unscroll to run when you are not using it",
+                    description = "Android background restriction status; device makers may apply additional limits.",
                     granted = backgroundUsageAllowed,
                     actionLabel = "Open settings",
                     pillColor = if (backgroundUsageAllowed) SuccessContainer else AmberContainer,
-                    pillText = if (backgroundUsageAllowed) OnSuccessContainer else OnAmberContainer
+                    pillText = if (backgroundUsageAllowed) OnSuccessContainer else OnAmberContainer,
+                    grantedLabel = "Allowed",
+                    deniedLabel = "Restricted"
                 ) {
                     context.openBackgroundUsageSettings()
                 }

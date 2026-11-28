@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,8 @@ internal fun BudgetsScreen(
     config: BudgetConfig,
     onConfigChange: (BudgetConfig) -> Unit,
     usage: UsageSnapshot?,
+    refreshingUsage: Boolean,
+    onRefreshUsage: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
 
@@ -51,10 +54,23 @@ internal fun BudgetsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Daily budgets", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                Text("${config.totalDailyCapMb} MB cap", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                TextButton(onClick = onRefreshUsage, enabled = !refreshingUsage) {
+                    Text(if (refreshingUsage) "Updating…" else "Refresh")
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${config.totalDailyCapMb} MB total daily limit", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                usage?.sampledAtMillis?.takeIf { it > 0L }?.let { sampledAt ->
+                    Text(
+                        java.text.SimpleDateFormat("'Updated 'h:mm a", java.util.Locale.getDefault())
+                            .format(java.util.Date(sampledAt)),
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                }
             }
             Text(
-                "Android may update per-app network totals late. Compare them with the device Data usage screen; that screen is authoritative. These budget limits only display targets and never restrict app traffic.",
+                "Android may update per-app totals late. Mobile totals combine all SIMs, so compare the same SIM and day in Android Data usage; that screen is authoritative. Budgets are display targets and never restrict app traffic.",
                 color = Muted,
                 fontSize = 13.sp
             )
@@ -128,15 +144,26 @@ internal fun BudgetsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Stricter school limits", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Halves daily Wi-Fi allowance when connected to saved study networks.", color = Muted, fontSize = 13.sp)
+                        Text("Use a lower Wi-Fi target for study time. This prototype does not detect named networks or block traffic.", color = Muted, fontSize = 13.sp)
                     }
                     StudyZoneSwitch(config.studyZoneEnabled) {
                         onConfigChange(config.copy(studyZoneEnabled = !config.studyZoneEnabled))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NetworkChip("Campus-WiFi")
-                    NetworkChip("Library-5G")
+                val wifiBytes = usage?.wifiBytes
+                Text(
+                    if (wifiBytes == null) {
+                        "${if (config.studyZoneEnabled) "Study Zone" else "Wi-Fi"} target: ${config.studyZoneWifiCapMb} MB/day · current use unavailable"
+                    } else {
+                        "Wi-Fi use: ${formatUsage(wifiBytes)} of ${config.studyZoneWifiCapMb} MB ${if (config.studyZoneEnabled) "Study Zone" else "daily"} target"
+                    },
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                if (wifiBytes != null) {
+                    BudgetProgress(
+                        (wifiBytes.toDouble() / (config.studyZoneWifiCapMb.coerceAtLeast(1) * 1024.0 * 1024.0)).toFloat()
+                    )
                 }
             }
         }
@@ -245,12 +272,5 @@ private fun StudyZoneSwitch(enabled: Boolean, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White))
-    }
-}
-
-@Composable
-private fun NetworkChip(label: String) {
-    androidx.compose.material3.Surface(color = GreenContainer, shape = CircleShape) {
-        Text(label, color = Color(0xFF315A55), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
     }
 }

@@ -11,7 +11,11 @@ import app.unscroll.data.network.NetworkUsageRepository
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.data.local.preferences.AlertPreferences
+import app.unscroll.data.local.preferences.OnboardingPreferences
+import app.unscroll.alerts.SessionAlertNotifier
+import app.unscroll.ui.onboarding.UsageAccessOnboardingScreen
 import app.unscroll.monitoring.UsageMonitoringService
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -26,7 +30,6 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executors
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +45,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
@@ -77,17 +79,33 @@ internal fun Dashboard() {
     var usageMessage by remember { mutableStateOf("Checking Android network totals…") }
     var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
     var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
-    var breakStarted by remember { mutableStateOf(false) }
+    var refreshingUsage by remember { mutableStateOf(false) }
+    var showUsageOnboarding by remember {
+        mutableStateOf(
+            !NetworkUsageRepository.hasUsageAccess(context) &&
+                !OnboardingPreferences.hasSeenUsageAccess(context)
+        )
+    }
+    var showBreakIntervention by remember {
+        mutableStateOf(
+            (context as? Activity)?.intent?.getBooleanExtra(
+                SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
+                false
+            ) == true
+        )
+    }
     var selectedFilter by remember { mutableIntStateOf(0) }
     var selectedNav by remember { mutableIntStateOf(0) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
     fun refreshUsage() {
+        if (refreshingUsage) return
         if (!NetworkUsageRepository.hasUsageAccess(context)) {
             usageSnapshot = null
             usageMessage = "Usage Access is required"
             return
         }
+        refreshingUsage = true
         usageMessage = "Loading today's readings…"
         executor.execute {
             val result = runCatching { NetworkUsageRepository.queryToday(context) }
@@ -99,8 +117,9 @@ internal fun Dashboard() {
                     !snapshot.hasInstalledApps -> "Install TikTok, Instagram, or Facebook to read usage"
                     !snapshot.mobileAvailable || !snapshot.wifiAvailable ->
                         "Some network totals aren't available on this phone"
-                    else -> "Totals can differ from Android's Data usage screen"
+                    else -> "Mobile totals combine all SIMs; compare the same SIM and day in Android Settings"
                 }
+                refreshingUsage = false
             }
         }
     }
@@ -113,6 +132,15 @@ internal fun Dashboard() {
                 budgetConfig = BudgetPreferences.load(context)
                 monitoring = MonitoringPreferences.isRunning(context)
                 monitoringStatus = MonitoringPreferences.status(context)
+                val activityIntent = (context as? Activity)?.intent
+                if (activityIntent?.getBooleanExtra(
+                        SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
+                        false
+                    ) == true
+                ) {
+                    showBreakIntervention = true
+                    activityIntent.removeExtra(SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION)
+                }
                 refreshUsage()
             }
         }
@@ -162,6 +190,21 @@ internal fun Dashboard() {
         }
     }
 
+    if (showUsageOnboarding) {
+        UsageAccessOnboardingScreen(
+            modifier = Modifier.fillMaxSize().padding(WindowInsets.systemBars.asPaddingValues()),
+            onSkip = {
+                OnboardingPreferences.markUsageAccessSeen(context)
+                showUsageOnboarding = false
+            },
+            onContinue = {
+                OnboardingPreferences.markUsageAccessSeen(context)
+                showUsageOnboarding = false
+            }
+        )
+        return
+    }
+
     Box(
         Modifier.fillMaxSize().background(Canvas),
         contentAlignment = Alignment.TopCenter
@@ -177,6 +220,8 @@ internal fun Dashboard() {
                     modifier = Modifier.weight(1f),
                     config = budgetConfig,
                     usage = usageSnapshot,
+                    refreshingUsage = refreshingUsage,
+                    onRefreshUsage = ::refreshUsage,
                     onOpenSettings = { selectedNav = 3 },
                     onConfigChange = { updated ->
                         budgetConfig = updated
@@ -198,7 +243,7 @@ internal fun Dashboard() {
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     MeterCard(
-                        onBreak = { breakStarted = true },
+                        onBreak = { showBreakIntervention = true },
                         monitoring = monitoring,
                         onToggleMonitoring = ::toggleMonitoring,
                         config = detectionConfig,
@@ -211,7 +256,16 @@ internal fun Dashboard() {
                         color = Muted,
                         fontSize = 12.sp
                     )
-                    Text(usageMessage, color = Muted, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(usageMessage, color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = ::refreshUsage, enabled = !refreshingUsage) {
+                            Text(if (refreshingUsage) "Updating…" else "Refresh")
+                        }
+                    }
                     if (!NetworkUsageRepository.hasUsageAccess(context)) {
                         Text("Open Settings to grant Usage Access.", color = Teal, fontSize = 13.sp,
                             modifier = Modifier.clickable { selectedNav = 3 }.padding(top = 0.dp))
@@ -222,24 +276,13 @@ internal fun Dashboard() {
                         onFilter = { selectedFilter = it },
                         onOpenSettings = { selectedNav = 3 }
                     )
-                    if (breakStarted) {
-                        Surface(color = InverseSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("5-minute break timer started. Step away from the feed.",
-                                    color = InverseOnSurface, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { breakStarted = false }) {
-                                    Text("Dismiss", color = InversePrimary, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
             BottomBar(selectedNav, onSelect = { selectedNav = it })
+        }
+        if (showBreakIntervention) {
+            BreakInterventionDialog(onDismiss = { showBreakIntervention = false })
         }
     }
 }
@@ -267,12 +310,7 @@ private fun TopBar(paused: Boolean) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WifiNetworkLabel(paused)
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(Card).border(1.dp, Outline, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                BellIcon()
-            }
+
         }
     }
 }

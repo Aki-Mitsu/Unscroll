@@ -6,6 +6,7 @@ import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.os.Build
 import android.os.Process
 import java.util.Calendar
 
@@ -111,12 +112,37 @@ internal object NetworkUsageRepository {
         uids: List<Int>,
         start: Long,
         end: Long
-    ): Long? = try {
-        uids.sumOf { uid -> queryUidBytes(manager, networkType, uid, start, end) }
-    } catch (_: Exception) {
-        // Some Android builds reject a network type or UID query. Preserve that
-        // as unavailable instead of displaying a false zero.
-        null
+    ): Long? {
+        val targetUids = uids.toSet()
+        return try {
+            // A null subscriber ID combines all mobile subscriptions on Android 10+.
+            val stats = manager.querySummary(networkType, null, start, end)
+            try {
+                var total = 0L
+                val bucket = NetworkStats.Bucket()
+                while (stats.hasNextBucket()) {
+                    if (
+                        stats.getNextBucket(bucket) &&
+                        bucket.uid in targetUids &&
+                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.N ||
+                            bucket.tag == NetworkStats.Bucket.TAG_NONE)
+                    ) {
+                        total += bucket.rxBytes + bucket.txBytes
+                    }
+                }
+                total
+            } finally {
+                stats.close()
+            }
+        } catch (_: Exception) {
+            // Fall back for Android builds that reject summary queries. Detail
+            // queries use coarse buckets, so their totals can differ near bounds.
+            try {
+                targetUids.sumOf { uid -> queryUidBytes(manager, networkType, uid, start, end) }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private fun queryUidBytes(

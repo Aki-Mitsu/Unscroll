@@ -12,8 +12,10 @@ import android.os.HandlerThread
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import app.unscroll.R
+import app.unscroll.alerts.BudgetAlertNotifier
 import app.unscroll.alerts.SessionAlertNotifier
 import app.unscroll.data.local.preferences.AlertPreferences
+import app.unscroll.data.local.preferences.BudgetPreferences
 import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.data.network.NetworkUsageRepository
@@ -132,6 +134,12 @@ class UsageMonitoringService : Service() {
             val networkSnapshot = runCatching {
                 NetworkUsageRepository.queryToday(this)
             }.getOrNull()
+            val budgetConfig = runCatching { BudgetPreferences.load(this) }.getOrNull()
+            if (networkSnapshot != null && budgetConfig != null) {
+                runCatching {
+                    BudgetAlertNotifier.evaluate(this, networkSnapshot, budgetConfig)
+                }
+            }
             if (networkSnapshot?.totalBytes != null) {
                 MonitoringPreferences.updateSample(
                     this,

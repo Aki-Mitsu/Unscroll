@@ -1,15 +1,17 @@
 package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.budgets.BudgetsScreen
+import app.unscroll.ui.budgets.EditBudgetsScreen
 import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.data.local.preferences.BudgetPreferences
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsScreen
+import app.unscroll.ui.settings.SettingsHeader
 import app.unscroll.ui.theme.*
 import app.unscroll.data.network.NetworkUsageRepository
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.data.local.preferences.MonitoringPreferences
-import app.unscroll.data.local.preferences.AlertPreferences
+import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import app.unscroll.data.local.preferences.OnboardingPreferences
 import app.unscroll.alerts.SessionAlertNotifier
 import app.unscroll.ui.onboarding.UsageAccessOnboardingScreen
@@ -29,7 +31,6 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executors
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,12 +44,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -74,10 +72,13 @@ internal fun Dashboard() {
     val context = LocalContext.current
     var detectionConfig by remember { mutableStateOf(SettingsPreferences.load(context)) }
     var budgetConfig by remember { mutableStateOf(BudgetPreferences.load(context)) }
+    var monitoredAppKeys by remember { mutableStateOf(MonitoredAppsPreferences.enabledKeys(context)) }
     var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
     var usageMessage by remember { mutableStateOf("Checking Android network totals…") }
     var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
     var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
+    var sessionMinutes by remember { mutableIntStateOf(MonitoringPreferences.sessionMinutes(context)) }
+    var sessionActive by remember { mutableStateOf(MonitoringPreferences.isActive(context)) }
     var refreshingUsage by remember { mutableStateOf(false) }
     var showUsageOnboarding by remember {
         mutableStateOf(
@@ -95,6 +96,7 @@ internal fun Dashboard() {
     }
     var selectedFilter by remember { mutableIntStateOf(0) }
     var selectedNav by remember { mutableIntStateOf(0) }
+    var showEditBudgets by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
     fun refreshUsage() {
@@ -113,6 +115,7 @@ internal fun Dashboard() {
                 usageSnapshot = snapshot
                 usageMessage = when {
                     snapshot == null -> "Check Usage Access and this phone's network statistics support"
+                    snapshot.apps.isEmpty() -> "No apps selected. Turn one on in Settings to monitor usage."
                     !snapshot.hasInstalledApps -> "Install TikTok, Instagram, or Facebook to read usage"
                     !snapshot.mobileAvailable || !snapshot.wifiAvailable ->
                         "Some network totals aren't available on this phone"
@@ -129,8 +132,11 @@ internal fun Dashboard() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 detectionConfig = SettingsPreferences.load(context)
                 budgetConfig = BudgetPreferences.load(context)
+                monitoredAppKeys = MonitoredAppsPreferences.enabledKeys(context)
                 monitoring = MonitoringPreferences.isRunning(context)
                 monitoringStatus = MonitoringPreferences.status(context)
+                sessionMinutes = MonitoringPreferences.sessionMinutes(context)
+                sessionActive = MonitoringPreferences.isActive(context)
                 val activityIntent = (context as? Activity)?.intent
                 if (activityIntent?.getBooleanExtra(
                         SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
@@ -151,6 +157,8 @@ internal fun Dashboard() {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
                 monitoring = MonitoringPreferences.isRunning(context)
                 monitoringStatus = MonitoringPreferences.status(context)
+                sessionMinutes = MonitoringPreferences.sessionMinutes(context)
+                sessionActive = MonitoringPreferences.isActive(context)
                 refreshUsage()
             }
         }
@@ -213,72 +221,88 @@ internal fun Dashboard() {
                 .background(Canvas)
                 .padding(WindowInsets.systemBars.asPaddingValues())
         ) {
-            TopBar(!monitoring)
             when (selectedNav) {
-                1 -> BudgetsScreen(
-                    modifier = Modifier.weight(1f),
-                    config = budgetConfig,
-                    usage = usageSnapshot,
-                    refreshingUsage = refreshingUsage,
-                    onRefreshUsage = ::refreshUsage,
-                    onOpenSettings = { selectedNav = 2 },
-                    onConfigChange = { updated ->
-                        budgetConfig = updated
-                        BudgetPreferences.save(context, updated)
-                    }
-                )
+                0 -> HomeHeader(onOpenSettings = { selectedNav = 2 })
+                1 -> Unit // BudgetsScreen renders its own reference-specific header.
+                else -> SettingsHeader()
+            }
+            when (selectedNav) {
+                1 -> if (showEditBudgets) {
+                    EditBudgetsScreen(
+                        modifier = Modifier.weight(1f),
+                        config = budgetConfig,
+                        monitoringEnabled = monitoring,
+                        onSave = { updated ->
+                            budgetConfig = updated
+                            BudgetPreferences.save(context, updated)
+                            showEditBudgets = false
+                        },
+                        onCancel = { showEditBudgets = false },
+                        onOpenSettings = {
+                            showEditBudgets = false
+                            selectedNav = 2
+                        }
+                    )
+                } else {
+                    BudgetsScreen(
+                        modifier = Modifier.weight(1f),
+                        config = budgetConfig,
+                        monitoredAppKeys = monitoredAppKeys,
+                        usage = usageSnapshot,
+                        refreshingUsage = refreshingUsage,
+                        monitoringEnabled = monitoring,
+                        monitoringStatus = monitoringStatus,
+                        onRefreshUsage = ::refreshUsage,
+                        onOpenSettings = { selectedNav = 2 },
+                        onEditBudgets = { showEditBudgets = true },
+                        onConfigChange = { updated ->
+                            budgetConfig = updated
+                            BudgetPreferences.save(context, updated)
+                        }
+                    )
+                }
                 
                 2 -> SettingsScreen(
                     modifier = Modifier.weight(1f),
                     config = detectionConfig,
+                    monitoring = monitoring,
+                    monitoringStatus = monitoringStatus,
+                    sessionActive = sessionActive,
+                    sessionMinutes = sessionMinutes,
+                    onToggleMonitoring = ::toggleMonitoring,
                     onConfigChange = { updated ->
                         detectionConfig = updated
                         SettingsPreferences.save(context, updated)
+                    },
+                    onMonitoredAppsChange = { keys ->
+                        monitoredAppKeys = keys
+                        refreshUsage()
                     }
                 )
-                else -> Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    MeterCard(
-                        onBreak = { showBreakIntervention = true },
-                        monitoring = monitoring,
-                        onToggleMonitoring = ::toggleMonitoring,
-                        config = detectionConfig,
-                        sessionMinutes = MonitoringPreferences.sessionMinutes(context),
-                        todayBytes = usageSnapshot?.totalBytes,
-                        enabledAlerts = AlertPreferences.stages().map { AlertPreferences.enabled(context, it) }
-                    )
-                    Text(
-                        if (monitoring) monitoringStatus else "Session monitoring is stopped.",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(usageMessage, color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = ::refreshUsage, enabled = !refreshingUsage) {
-                            Text(if (refreshingUsage) "Updating…" else "Refresh")
-                        }
-                    }
-                    if (!NetworkUsageRepository.hasUsageAccess(context)) {
-                        Text("Open Settings to grant Usage Access.", color = Teal, fontSize = 13.sp,
-                            modifier = Modifier.clickable { selectedNav = 2 }.padding(top = 0.dp))
-                    }
-                    NetworkBudgets(budgetConfig, usageSnapshot)
-                    MonitoredApps(
-                        budgetConfig, usageSnapshot, selectedFilter,
-                        onFilter = { selectedFilter = it },
-                        onOpenSettings = { selectedNav = 2 }
-                    )
-
-                }
+                else -> HomeDashboardContent(
+                    modifier = Modifier.weight(1f),
+                    monitoring = monitoring,
+                    monitoringStatus = monitoringStatus,
+                    onToggleMonitoring = ::toggleMonitoring,
+                    sessionMinutes = sessionMinutes,
+                    sessionActive = sessionActive,
+                    usageMessage = usageMessage,
+                    refreshingUsage = refreshingUsage,
+                    onRefreshUsage = ::refreshUsage,
+                    hasUsageAccess = NetworkUsageRepository.hasUsageAccess(context),
+                    onOpenSettings = { selectedNav = 2 },
+                    onOpenBudgets = { selectedNav = 1 },
+                    budgetConfig = budgetConfig,
+                    monitoredAppKeys = monitoredAppKeys,
+                    usageSnapshot = usageSnapshot,
+                    selectedFilter = selectedFilter,
+                    onFilter = { selectedFilter = it },
+                    onTakeBreak = { showBreakIntervention = true }
+                )
             }
-            BottomBar(selectedNav, onSelect = { selectedNav = it })
+            if (!showEditBudgets) {
+                BottomBar(selectedNav, onSelect = { selectedNav = it })
+            }
         }
         if (showBreakIntervention) {
             BreakInterventionDialog(onDismiss = { showBreakIntervention = false })

@@ -1,7 +1,7 @@
 package app.unscroll.domain.budgets
 
 /**
- * User-selected daily limits. Usage readings are supplied by the monitor when it is implemented.
+ * User-selected daily mobile data limits for each monitored app.
  */
 data class BudgetConfig(
     val tiktokDailyMb: Int = 250,
@@ -13,13 +13,7 @@ data class BudgetConfig(
         get() = tiktokDailyMb + instagramDailyMb + facebookDailyMb
 
     val mobileDailyCapMb: Int
-        get() = mobileCapFor(TIKTOK) + mobileCapFor(INSTAGRAM) + mobileCapFor(FACEBOOK)
-
-    val wifiDailyCapMb: Int
-        get() = totalDailyCapMb - mobileDailyCapMb
-
-    val studyZoneWifiCapMb: Int
-        get() = if (studyZoneEnabled) wifiDailyCapMb / 2 else wifiDailyCapMb
+        get() = totalDailyCapMb
 
     fun capFor(app: String): Int = when (app) {
         TIKTOK -> tiktokDailyMb
@@ -28,14 +22,7 @@ data class BudgetConfig(
         else -> 0
     }
 
-    fun mobileCapFor(app: String): Int = when (app) {
-        TIKTOK -> roundedShare(tiktokDailyMb, 3, 10)
-        INSTAGRAM -> roundedShare(instagramDailyMb, 1, 3)
-        FACEBOOK -> roundedShare(facebookDailyMb, 1, 6)
-        else -> 0
-    }
-
-    fun wifiCapFor(app: String): Int = capFor(app) - mobileCapFor(app)
+    fun mobileCapFor(app: String): Int = capFor(app)
 
     fun withAppCap(app: String, capMb: Int): BudgetConfig {
         val cap = capMb.coerceIn(MIN_APP_CAP_MB, MAX_APP_CAP_MB)
@@ -47,14 +34,11 @@ data class BudgetConfig(
         }
     }
 
-    private fun roundedShare(total: Int, numerator: Int, denominator: Int): Int =
-        (total * numerator + denominator / 2) / denominator
-
     companion object {
         const val TIKTOK = "tiktok"
         const val INSTAGRAM = "instagram"
         const val FACEBOOK = "facebook"
         const val MIN_APP_CAP_MB = 50
-        const val MAX_APP_CAP_MB = 500
+        const val MAX_APP_CAP_MB = 4_000
     }
 }

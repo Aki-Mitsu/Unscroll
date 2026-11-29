@@ -2,7 +2,6 @@ package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.theme.*
 import app.unscroll.ui.theme.NumericFamily
-import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.data.network.UsageSnapshot
 import androidx.compose.foundation.Canvas
@@ -13,16 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,178 +34,49 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val DashboardBlue = Color(0xFF2563EB)
+private val DashboardBlueTint = Color(0xFFE0E7FF)
+private val DashboardMintTint = Color(0xFFD4F7F1)
+
 @Composable
-internal fun MeterCard(
-    onBreak: () -> Unit,
-    monitoring: Boolean,
-    onToggleMonitoring: () -> Unit,
-    config: DetectionConfig,
-    sessionMinutes: Int,
-    todayBytes: Long?,
-    enabledAlerts: List<Boolean>
-) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text("Doomscroll Meter", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Session time uses foreground app activity; data totals may be delayed.",
-                    color = Muted,
-                    fontSize = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(color = AmberContainer, shape = CircleShape) {
-                Text(if (monitoring) "● Monitoring" else "○ Paused", color = OnAmberContainer, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(144.dp), contentAlignment = Alignment.BottomCenter) {
-            Canvas(Modifier.width(224.dp).height(128.dp)) {
-                val strokeWidth = 14.dp.toPx()
-                val arcSize = Size(size.width - strokeWidth, size.height * 2 - strokeWidth)
-                drawArc(Track, 180f, 180f, false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-                drawArc(Teal, 180f, 180f * (sessionMinutes / 35f).coerceIn(0f, 1f), false, topLeft = androidx.compose.ui.geometry.Offset(strokeWidth / 2, strokeWidth / 2), size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-            }
-            Column(
-                modifier = Modifier.width(224.dp).padding(bottom = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "${sessionMinutes}m",
-                    color = Ink,
-                    fontFamily = NumericFamily,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                    lineHeight = 36.sp
-                )
-                Text(
-                    todayBytes?.let(::formatUsage) ?: "Unavailable",
-                    color = Muted,
-                    fontFamily = NumericFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "today across tracked apps",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Threshold("15m", "Remind", enabledAlerts.getOrElse(0) { true }, Modifier.weight(1f))
-            Threshold("25m", "Alarm", enabledAlerts.getOrElse(1) { true }, Modifier.weight(1f))
-            Threshold("35m", "Break", enabledAlerts.getOrElse(2) { true }, Modifier.weight(1f))
-        }
-        Surface(color = SurfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("ⓘ", color = Amber, fontSize = 18.sp)
-                Text(
-                    "Check every ${config.samplingIntervalSeconds}s · End after ${config.idleGapMinutes}m idle",
-                    color = Ink,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = onBreak,
-                modifier = Modifier.weight(1f).height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = OnPrimary)
-            ) { Text("Take 5m break", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-            Surface(
-                modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggleMonitoring),
-                color = Card, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Outline)
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (monitoring) "Ⅱ" else "▶", color = Teal, fontSize = 16.sp)
-                    Text(if (monitoring) "Pause monitor" else "Start monitor", color = Teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-                }
-            }
-        }
+internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, monitoredAppKeys: Set<String>) {
+    val mobileBytes = snapshot?.mobileBytesFor(monitoredAppKeys)
+    val wifiBytes = snapshot?.wifiBytesFor(monitoredAppKeys)
+    val mobileCap = monitoredAppKeys.sumOf(config::mobileCapFor)
+    val mobileCapBytes = mobileCap * 1024L * 1024L
+    val mobileProgress = mobileBytes?.takeIf { mobileCap > 0 }?.let {
+        (it.toDouble() / mobileCapBytes).toFloat()
     }
-}
-
-@Composable
-private fun Threshold(time: String, label: String, active: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clip(RoundedCornerShape(8.dp)).background(if (active) AmberContainer else SurfaceContainerLow)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(time, color = if (active) OnAmberContainer else Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        Text(label, color = if (active) OnAmberContainer else Muted, fontSize = 11.sp)
+    val mobileRemaining = mobileBytes?.let { used ->
+        val remaining = (mobileCapBytes - used).coerceAtLeast(0L)
+        val exceeded = (used - mobileCapBytes).coerceAtLeast(0L)
+        if (exceeded > 0L) "0 MB remaining · ${formatUsage(exceeded)} over"
+        else "${formatUsage(remaining)} remaining"
     }
-}
 
-@Composable
-internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?) {
-    val mobileBytes = snapshot?.mobileBytes
-    val wifiBytes = snapshot?.wifiBytes
-    val mobileProgress = mobileBytes?.let {
-        (it.toDouble() / (config.mobileDailyCapMb * 1024.0 * 1024.0)).toFloat().coerceIn(0f, 1f)
-    } ?: 0f
-    val wifiProgress = wifiBytes?.let {
-        (it.toDouble() / (config.wifiDailyCapMb * 1024.0 * 1024.0)).toFloat().coerceIn(0f, 1f)
-    } ?: 0f
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Tracked app budgets", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (config.studyZoneEnabled) "Study Zone on" else "Study Zone off", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BudgetCard(
-                "Mobile Data",
-                mobileBytes?.let(::formatUsage) ?: "—",
-                when {
-                    snapshot == null -> "Check Usage Access"
-                    mobileBytes == null -> "Unavailable on this device"
-                    else -> "of ${config.mobileDailyCapMb} MB"
-                },
-                mobileProgress,
-                "▮",
-                Modifier.weight(1f)
-            )
-            BudgetCard(
-                "Wi-Fi",
-                wifiBytes?.let(::formatUsage) ?: "—",
-                when {
-                    snapshot == null -> "Check Usage Access"
-                    wifiBytes == null -> "Unavailable on this device"
-                    else -> "base ${config.wifiDailyCapMb} MB"
-                },
-                wifiProgress,
-                "wifi",
-                Modifier.weight(1f)
-            )
-        }
-        if (config.studyZoneEnabled) {
-            Text(
-                "Study Zone allowance on saved networks: ${config.studyZoneWifiCapMb} MB/day.",
-                color = Muted,
-                fontSize = 12.sp
-            )
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BudgetCard(
+            title = "Mobile Data",
+            amount = mobileBytes?.let(::formatUsage) ?: "—",
+            detail = mobileRemaining ?: if (monitoredAppKeys.isEmpty()) "No apps selected" else "$mobileCap MB daily mobile budget",
+            networkLabel = if (monitoredAppKeys.isEmpty()) "Select apps in Settings" else "Combined active app budgets: $mobileCap MB/day",
+            progress = mobileProgress,
+            icon = "▥",
+            accent = DashboardBlue,
+            iconBackground = DashboardBlueTint,
+            modifier = Modifier.weight(1f)
+        )
+        BudgetCard(
+            title = "Wi-Fi Data",
+            amount = wifiBytes?.let(::formatUsage) ?: "—",
+            detail = "No Wi-Fi budget",
+            networkLabel = "Today's Wi-Fi total",
+            progress = null,
+            icon = "wifi",
+            accent = Teal,
+            iconBackground = DashboardMintTint,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -244,25 +109,72 @@ internal fun WifiIcon(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BudgetCard(title: String, amount: String, detail: String, progress: Float, icon: String, modifier: Modifier = Modifier) {
+private fun BudgetCard(
+    title: String,
+    amount: String,
+    detail: String,
+    networkLabel: String,
+    progress: Float?,
+    icon: String,
+    accent: Color,
+    iconBackground: Color,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier.clip(RoundedCornerShape(16.dp)).background(Card)
+            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, color = Muted, fontSize = 12.sp)
-            if (icon == "wifi") WifiIcon(Teal) else Text(icon, color = Teal, fontSize = 18.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(iconBackground), contentAlignment = Alignment.Center) {
+                if (icon == "wifi") WifiIcon(accent) else Text(icon, color = accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                progress?.let { "${(it * 100).toInt()}% cap" } ?: "Usage only",
+                color = if (progress != null) accent else Muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
-        Text(amount, color = Ink, fontFamily = NumericFamily, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
-        Text(detail, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        ProgressTrack(progress, height = 8.dp)
+        Text(title, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(
+            amount,
+            color = Ink,
+            fontFamily = NumericFamily,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(detail, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (progress != null) ProgressTrack(progress, accent = accent, height = 6.dp)
+        Text(networkLabel, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun ProgressTrack(progress: Float, height: androidx.compose.ui.unit.Dp = 6.dp) {
-    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(Track)) {
-        Box(Modifier.fillMaxWidth(progress).height(height).clip(CircleShape).background(Teal))
+private fun ProgressTrack(progress: Float, accent: Color, height: androidx.compose.ui.unit.Dp = 6.dp) {
+    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(DashboardBlueTint)) {
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(height).clip(CircleShape).background(accent))
+    }
+}
+
+@Composable
+internal fun ImpactGlyph() {
+    Canvas(Modifier.size(17.dp)) {
+        drawCircle(DashboardBlue, radius = size.minDimension * 0.43f, style = Stroke(1.5.dp.toPx()))
+        drawArc(DashboardBlue, -55f, 230f, false, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(DashboardBlue, radius = 1.5.dp.toPx(), center = Offset(size.width * 0.5f, size.height * 0.5f))
+    }
+}
+
+@Composable
+internal fun ClockGlyph() {
+    Canvas(Modifier.size(11.dp)) {
+        val stroke = 1.dp.toPx()
+        drawCircle(Muted, radius = size.minDimension * 0.42f, style = Stroke(stroke))
+        drawLine(Muted, Offset(size.width * 0.5f, size.height * 0.25f), Offset(size.width * 0.5f, size.height * 0.52f), stroke, cap = StrokeCap.Round)
+        drawLine(Muted, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.68f, size.height * 0.62f), stroke, cap = StrokeCap.Round)
     }
 }
 
@@ -270,39 +182,63 @@ private fun ProgressTrack(progress: Float, height: androidx.compose.ui.unit.Dp =
 internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Card)
-            .drawBehind { drawLine(Outline, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 0.5.dp.toPx()) }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .drawBehind { drawLine(Outline, Offset(0f, 0f), Offset(size.width, 0f), 0.5.dp.toPx()) }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceAround
     ) {
-        listOf("⌂" to "Home", "▤" to "Budgets", "☷" to "Settings").forEachIndexed { index, item ->
-            val isSelected = selected == index
+        listOf("Home", "Budgets", "Settings").forEachIndexed { index, label ->
+            val active = selected == index
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = "Open ${item.second}") { onSelect(index) }
-                    .padding(vertical = 4.dp),
+                    .clickable(onClickLabel = "Open $label") { onSelect(index) }
+                    .padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Box(
-                    Modifier.size(width = 56.dp, height = 32.dp)
-                        .clip(CircleShape)
-                        .background(if (isSelected) GreenContainer else Color.Transparent),
+                    Modifier.size(width = 54.dp, height = 32.dp).clip(CircleShape)
+                        .background(if (active) Color(0xFFDBEAFE) else Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        item.first,
-                        color = if (isSelected) OnGreenContainer else Muted,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    NavigationGlyph(index, if (active) Color(0xFF2563EB) else Muted)
                 }
                 Text(
-                    item.second,
-                    color = if (isSelected) Teal else Muted,
+                    label,
+                    color = if (active) Color(0xFF2563EB) else Ink,
                     fontSize = 11.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationGlyph(index: Int, color: Color) {
+    Canvas(Modifier.size(21.dp)) {
+        val stroke = 1.8.dp.toPx()
+        when (index) {
+            0 -> {
+                val gap = size.width * 0.12f
+                val tile = (size.width - gap) / 2f
+                drawRoundRect(color, Offset(0f, 0f), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(color, Offset(tile + gap, 0f), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(color, Offset(0f, tile + gap), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(color, Offset(tile + gap, tile + gap), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            }
+            1 -> {
+                drawCircle(color, radius = size.minDimension * 0.38f, style = Stroke(stroke))
+                drawLine(color, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.5f, size.height * 0.25f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.68f, size.height * 0.58f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(size.width * 0.36f, size.height * 0.06f), Offset(size.width * 0.64f, size.height * 0.06f), stroke, cap = StrokeCap.Round)
+            }
+            else -> {
+                listOf(0.22f, 0.5f, 0.78f).forEachIndexed { i, y ->
+                    drawLine(color, Offset(size.width * 0.08f, size.height * y), Offset(size.width * 0.92f, size.height * y), stroke, cap = StrokeCap.Round)
+                    val knobX = listOf(0.36f, 0.7f, 0.48f)[i]
+                    drawCircle(color, radius = stroke * 1.5f, center = Offset(size.width * knobX, size.height * y))
+                }
             }
         }
     }

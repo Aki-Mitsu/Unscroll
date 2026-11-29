@@ -1,30 +1,17 @@
 package app.unscroll.ui.settings
 
-import android.app.ActivityManager
-import android.app.AppOpsManager
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.os.Process
-import android.provider.Settings
-import app.unscroll.alerts.SessionAlertNotifier
 import app.unscroll.ui.alerts.AlertPreferencesSection
 import app.unscroll.domain.detection.DetectionConfig
-import app.unscroll.ui.theme.*
-
+import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,24 +21,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-
-private const val ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL =
-    "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL"
 
 @Composable
 internal fun SettingsScreen(
     modifier: Modifier = Modifier,
     config: DetectionConfig,
-    onConfigChange: (DetectionConfig) -> Unit
+    monitoring: Boolean,
+    monitoringStatus: String,
+    sessionActive: Boolean,
+    sessionMinutes: Int,
+    onToggleMonitoring: () -> Unit,
+    onConfigChange: (DetectionConfig) -> Unit,
+    onMonitoredAppsChange: (Set<String>) -> Unit
 ) {
     val context = LocalContext.current
     var usageAccessGranted by remember { mutableStateOf(false) }
@@ -59,12 +48,22 @@ internal fun SettingsScreen(
     var batteryUnrestricted by remember { mutableStateOf(false) }
     var backgroundUsageAllowed by remember { mutableStateOf(false) }
     var notificationRequestDenied by remember { mutableStateOf(false) }
+    var monitoredApps by remember { mutableStateOf(context.loadMonitoredApps()) }
+    val version = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            .getOrNull() ?: "Unknown"
+    }
 
     fun refreshPermissionStatus() {
         usageAccessGranted = context.hasUsageAccess()
-        notificationsGranted = SessionAlertNotifier.canPostNotifications(context)
+        notificationsGranted = context.hasNotificationPermission() && context.areAppNotificationsEnabled()
         batteryUnrestricted = context.isBatteryUnrestricted()
         backgroundUsageAllowed = context.isBackgroundUsageAllowed()
+        val refreshedApps = context.loadMonitoredApps()
+        val previousEnabled = monitoredApps.filter { it.enabled }.mapTo(mutableSetOf()) { it.key }
+        val refreshedEnabled = refreshedApps.filter { it.enabled }.mapTo(mutableSetOf()) { it.key }
+        monitoredApps = refreshedApps
+        if (previousEnabled != refreshedEnabled) onMonitoredAppsChange(refreshedEnabled)
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -86,200 +85,106 @@ internal fun SettingsScreen(
 
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Settings", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionTitle("Monitoring", "Pause or resume background monitoring at any time.")
+            MonitoringStatusCard(monitoring, sessionActive, sessionMinutes, monitoringStatus, onToggleMonitoring)
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Android permissions", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp))
-            ) {
+            SettingsSectionTitle(
+                "Monitored Applications",
+                "Choose apps for session detection and budget alerts.",
+                "${monitoredApps.count { it.enabled }} Active"
+            )
+            MonitoredAppsCard(monitoredApps) { key, enabled ->
+                MonitoredAppsPreferences.setEnabled(context, key, enabled)
+                val updated = monitoredApps.map { if (it.key == key) it.copy(enabled = enabled) else it }
+                monitoredApps = updated
+                onMonitoredAppsChange(updated.filter { it.enabled }.mapTo(mutableSetOf()) { it.key })
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionTitle("Android Permissions", "Manage the Android access Unscroll uses.")
+            SettingsCard {
                 SettingsPermissionRow(
-                    "Usage Access",
-                    "Required to read foreground app events for session timing and app usage access",
-                    usageAccessGranted,
-                    "Set up",
-                    if (usageAccessGranted) SuccessContainer else AmberContainer,
-                    if (usageAccessGranted) OnSuccessContainer else OnAmberContainer
-                ) {
-                    context.openUsageAccessSettings()
-                }
+                    icon = "usage",
+                    title = "Usage Access",
+                    description = "Identifies which monitored app is currently open.",
+                    status = if (usageAccessGranted) "✓ Granted" else "Not granted",
+                    granted = usageAccessGranted,
+                    actionLabel = "Manage Permission",
+                    onManage = { context.openUsageAccessSettings() }
+                )
                 SettingsDivider()
                 SettingsPermissionRow(
-                    "Notifications",
-                    "Required for 15, 25, and 35 minute reminders. If denied, session timing continues without reminders.",
-                    notificationsGranted,
-                    if (notificationRequestDenied) "Open settings" else "Set up",
-                    if (notificationsGranted) SuccessContainer else AmberContainer,
-                    if (notificationsGranted) OnSuccessContainer else OnAmberContainer
-                ) {
-                    if (
-                        Build.VERSION.SDK_INT >= 33 &&
-                        !notificationRequestDenied &&
-                        !context.hasNotificationPermission()
-                    ) {
-                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        context.openNotificationSettings()
+                    icon = "notification",
+                    title = "Notification Permission",
+                    description = "Delivers reminders and intervention notifications.",
+                    status = if (notificationsGranted) "✓ Granted" else "Not granted",
+                    granted = notificationsGranted,
+                    actionLabel = "Manage Permission",
+                    onManage = {
+                        if (
+                            Build.VERSION.SDK_INT >= 33 &&
+                            !notificationRequestDenied &&
+                            !context.hasNotificationPermission()
+                        ) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else context.openNotificationSettings()
                     }
-                }
+                )
                 SettingsDivider()
                 SettingsPermissionRow(
-                    "Battery optimization",
-                    "Optional: reduce battery limits that may delay background monitoring. This does not guarantee every phone will keep the service running.",
-                    batteryUnrestricted,
-                    "Review",
-                    if (batteryUnrestricted) SuccessContainer else AmberContainer,
-                    if (batteryUnrestricted) OnSuccessContainer else OnAmberContainer,
-                    grantedLabel = "Unrestricted",
-                    deniedLabel = "System default"
-                ) {
-                    context.openBatteryOptimizationSettings()
-                }
-                SettingsDivider()
-                SettingsPermissionRow(
-                    title = "Background usage",
-                    description = "Android background restriction status; device makers may apply additional limits.",
+                    icon = "background",
+                    title = "Background Usage",
+                    description = "Helps Unscroll continue monitoring in the background.",
+                    status = if (backgroundUsageAllowed) "✓ Active" else "Restricted",
                     granted = backgroundUsageAllowed,
-                    actionLabel = "Open settings",
-                    pillColor = if (backgroundUsageAllowed) SuccessContainer else AmberContainer,
-                    pillText = if (backgroundUsageAllowed) OnSuccessContainer else OnAmberContainer,
-                    grantedLabel = "Allowed",
-                    deniedLabel = "Restricted"
-                ) {
-                    context.openBackgroundUsageSettings()
-                }
+                    actionLabel = "Manage Settings",
+                    onManage = { context.openBackgroundUsageSettings() }
+                )
+                SettingsDivider()
+                SettingsPermissionRow(
+                    icon = "battery",
+                    title = "Battery Optimization",
+                    description = "Android battery restrictions may affect background monitoring.",
+                    status = if (batteryUnrestricted) "Unrestricted" else "Needs attention",
+                    granted = batteryUnrestricted,
+                    actionLabel = "Manage Settings",
+                    warning = true,
+                    onManage = { context.openBatteryOptimizationSettings() }
+                )
             }
         }
+
+        AlertPreferencesSection()
+        SettingsAdvancedSection(config = config, onConfigChange = onConfigChange)
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Detection Engine", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Sessions use foreground app events from Usage Access. Network totals can arrive late and are used only for informational budgets.",
-                color = Muted,
-                fontSize = 13.sp
-            )
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Card).border(1.dp, Outline, RoundedCornerShape(16.dp))
-            ) {
-                SettingsControl(
-                    "Sampling interval",
-                    "How often usage should be checked",
-                    "${config.samplingIntervalSeconds} sec",
-                    canDecrease = config.samplingIntervalSeconds > 15,
-                    canIncrease = config.samplingIntervalSeconds < 300,
-                    onDecrease = { onConfigChange(config.copy(samplingIntervalSeconds = config.samplingIntervalSeconds - 15)) },
-                    onIncrease = { onConfigChange(config.copy(samplingIntervalSeconds = config.samplingIntervalSeconds + 15)) }
-                )
-                SettingsDivider()
-                SettingsControl(
-                    "Idle gap reset",
-                    "Quiet time needed to end a session",
-                    "${config.idleGapMinutes} min",
-                    canDecrease = config.idleGapMinutes > 1,
-                    canIncrease = config.idleGapMinutes < 15,
-                    onDecrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes - 1)) },
-                    onIncrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes + 1)) }
-                )
-            }
-        }
-
-        AlertPreferencesSection(config = config)
-
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Soft)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text("On-device monitoring", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Keep Usage Access enabled and monitoring running for session timing. Android may delay or limit background work, especially under battery saving or device-specific restrictions. Per-app network totals are estimates, may be unavailable, and can differ from Android's Data usage screen. Budgets do not block app traffic.",
-                color = Muted,
-                fontSize = 13.sp
-            )
+            SettingsSectionTitle("About Unscroll")
+            AboutUnscrollCard(version)
         }
     }
 }
 
-private fun Context.hasUsageAccess(): Boolean {
-    val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-    return appOps.checkOpNoThrow(
-        AppOpsManager.OPSTR_GET_USAGE_STATS,
-        Process.myUid(),
-        packageName
-    ) == AppOpsManager.MODE_ALLOWED
-}
+private fun Context.loadMonitoredApps() = listOf(
+    MonitoredAppSetting(
+        MonitoredAppsPreferences.TIKTOK, "TikTok",
+        "Short-form video feed", Color(0xFF111827),
+        MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.TIKTOK)
+    ),
+    MonitoredAppSetting(
+        MonitoredAppsPreferences.INSTAGRAM, "Instagram",
+        "Reels & main feed", Color(0xFF9B4DCA),
+        MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.INSTAGRAM)
+    ),
+    MonitoredAppSetting(
+        MonitoredAppsPreferences.FACEBOOK, "Facebook",
+        "Watch & newsfeed", Color(0xFF2563EB),
+        MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.FACEBOOK)
+    )
+)
 
-private fun Context.hasNotificationPermission(): Boolean =
-    Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(
-            this,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-
-private fun Context.isBackgroundUsageAllowed(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return true
-    val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    return !activityManager.isBackgroundRestricted
-}
-
-private fun Context.isBatteryUnrestricted(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
-    val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-    return powerManager.isIgnoringBatteryOptimizations(packageName)
-}
-
-private fun Context.openUsageAccessSettings() {
-    val packageUri = Uri.parse("package:$packageName")
-    val packageScopedIntent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(packageUri)
-    if (startSystemActivity(packageScopedIntent)) return
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val appUsageIntent = Intent(Settings.ACTION_APP_USAGE_SETTINGS)
-            .putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
-        if (startSystemActivity(appUsageIntent)) return
-    }
-    startSystemActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-}
-
-private fun Context.openBatteryOptimizationSettings() {
-    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    if (!startSystemActivity(intent)) {
-        startSystemActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
-        )
-    }
-}
-
-private fun Context.openNotificationSettings() {
-    val packageUri = Uri.parse("package:$packageName")
-    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-    } else {
-        Intent("android.settings.APP_NOTIFICATION_SETTINGS")
-            .putExtra("app_package", packageName)
-            .putExtra("android.provider.extra.APP_PACKAGE", packageName)
-    }
-    if (!startSystemActivity(intent)) {
-        startSystemActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
-    }
-}
-
-private fun Context.openBackgroundUsageSettings() {
-    val packageUri = Uri.parse("package:$packageName")
-    val directIntent = Intent(ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, packageUri)
-    if (!startSystemActivity(directIntent)) {
-        startSystemActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
-    }
-}
-
-private fun Context.startSystemActivity(intent: Intent): Boolean =
-    runCatching {
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    }.getOrDefault(false)

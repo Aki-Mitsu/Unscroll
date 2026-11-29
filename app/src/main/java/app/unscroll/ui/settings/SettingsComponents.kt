@@ -123,7 +123,7 @@ internal fun SettingsControl(
     onIncrease: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 108.dp)
+        Modifier.fillMaxWidth().heightIn(min = 82.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -169,5 +169,5 @@ private fun ValueButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 
 @Composable
 internal fun SettingsDivider() {
-    Box(Modifier.fillMaxWidth().height(0.5.dp).background(Outline))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 11.dp).height(0.5.dp).background(Outline.copy(alpha = 0.35f)))
 }

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Process
+import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import java.util.Calendar
 
 internal data class MonitoredAppUsage(
@@ -40,6 +41,28 @@ internal data class UsageSnapshot(
         get() = if (wifiAvailable) installedApps.sumOf { it.wifiBytes ?: 0L } else null
     val totalBytes: Long?
         get() = if (mobileBytes != null && wifiBytes != null) mobileBytes!! + wifiBytes!! else null
+
+    fun mobileBytesFor(appKeys: Set<String>): Long? = selectedBytes(appKeys) { it.mobileBytes }
+
+    fun wifiBytesFor(appKeys: Set<String>): Long? = selectedBytes(appKeys) { it.wifiBytes }
+
+    private fun selectedBytes(
+        appKeys: Set<String>,
+        value: (MonitoredAppUsage) -> Long?
+    ): Long? {
+        if (appKeys.isEmpty()) return null
+        val selectedInstalled = apps.filter { it.installed && it.key() in appKeys }
+        if (selectedInstalled.isEmpty()) return null
+        val values = selectedInstalled.map(value)
+        return if (values.all { it != null }) values.sumOf { it ?: 0L } else null
+    }
+
+    private fun MonitoredAppUsage.key(): String = when (name) {
+        "TikTok" -> "tiktok"
+        "Instagram" -> "instagram"
+        "Facebook" -> "facebook"
+        else -> ""
+    }
 }
 
 internal object NetworkUsageRepository {
@@ -52,8 +75,10 @@ internal object NetworkUsageRepository {
         Target("Facebook", listOf("com.facebook.katana", "com.facebook.lite"))
     )
 
-    fun isMonitoredPackage(packageName: String): Boolean =
-        targets.any { target -> packageName in target.packageNames }
+    fun isMonitoredPackage(context: Context, packageName: String): Boolean =
+        targets.firstOrNull { target -> packageName in target.packageNames }
+            ?.let { target -> MonitoredAppsPreferences.isEnabled(context, target.preferenceKey()) }
+            ?: false
 
     fun hasUsageAccess(context: Context): Boolean = runCatching {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
@@ -77,7 +102,9 @@ internal object NetworkUsageRepository {
         }.timeInMillis
         val end = System.currentTimeMillis()
 
-        val apps = targets.map { target ->
+        val apps = targets
+            .filter { MonitoredAppsPreferences.isEnabled(context, it.preferenceKey()) }
+            .map { target ->
             val packages = target.packageNames.mapNotNull { packageName ->
                 findUid(context, packageName)?.let { packageName to it }
             }
@@ -95,6 +122,13 @@ internal object NetworkUsageRepository {
             }
         }
         return UsageSnapshot(apps, end)
+    }
+
+    private fun Target.preferenceKey(): String = when (name) {
+        "TikTok" -> MonitoredAppsPreferences.TIKTOK
+        "Instagram" -> MonitoredAppsPreferences.INSTAGRAM
+        "Facebook" -> MonitoredAppsPreferences.FACEBOOK
+        else -> ""
     }
 
     private fun findUid(context: Context, packageName: String): Int? = try {

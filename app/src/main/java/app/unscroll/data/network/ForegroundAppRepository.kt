@@ -7,11 +7,10 @@ import android.os.Build
 
 internal data class ForegroundAppSample(
     val packageName: String?,
-    val foregroundSinceMillis: Long
+    val foregroundSinceMillis: Long,
+    val trackedAppInForeground: Boolean
 ) {
     val available: Boolean get() = true
-    val trackedAppInForeground: Boolean
-        get() = packageName?.let(NetworkUsageRepository::isMonitoredPackage) == true
 }
 
 /**
@@ -73,7 +72,11 @@ internal object ForegroundAppRepository {
                 .putString(FOREGROUND_PACKAGE, foregroundPackage)
                 .putLong(FOREGROUND_SINCE, foregroundSince)
                 .apply()
-            ForegroundAppSample(foregroundPackage, foregroundSince)
+            ForegroundAppSample(
+                foregroundPackage,
+                foregroundSince,
+                foregroundPackage?.let { NetworkUsageRepository.isMonitoredPackage(context, it) } == true
+            )
         }.getOrNull()
     }
 

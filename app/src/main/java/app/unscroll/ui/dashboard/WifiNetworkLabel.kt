@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -39,13 +40,14 @@ import app.unscroll.ui.theme.GreenContainer
 import app.unscroll.ui.theme.OnGreenContainer
 
 @Composable
-internal fun WifiNetworkLabel(paused: Boolean) {
+internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = false) {
     val context = LocalContext.current
     var hasLocationPermission by remember {
         mutableStateOf(context.hasWifiNamePermission())
     }
     var isWifiConnected by remember { mutableStateOf(false) }
     var wifiName by remember { mutableStateOf<String?>(null) }
+    var wifiBand by remember { mutableStateOf<String?>(null) }
     var showPermissionInfo by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -63,23 +65,21 @@ internal fun WifiNetworkLabel(paused: Boolean) {
             val connectedToWifi =
                 capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
             isWifiConnected = connectedToWifi
-            wifiName = if (
+            val wifiInfo = if (
                 connectedToWifi &&
                 hasLocationPermission &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            ) {
-                (capabilities.transportInfo as? WifiInfo)
-                    ?.ssid
-                    ?.removeSurrounding("\"")
-                    ?.takeUnless { it.isBlank() || it == "<unknown ssid>" }
-            } else {
-                null
-            }
+            ) capabilities.transportInfo as? WifiInfo else null
+            wifiName = wifiInfo?.ssid
+                ?.removeSurrounding("\"")
+                ?.takeUnless { it.isBlank() || it == "<unknown ssid>" }
+            wifiBand = wifiInfo?.frequency?.let(::wifiBandLabel)
         }
 
         fun handleLost() {
             isWifiConnected = false
             wifiName = null
+            wifiBand = null
         }
 
         val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -113,6 +113,7 @@ internal fun WifiNetworkLabel(paused: Boolean) {
         } catch (_: SecurityException) {
             isWifiConnected = false
             wifiName = null
+            wifiBand = null
         }
 
         onDispose {
@@ -120,29 +121,37 @@ internal fun WifiNetworkLabel(paused: Boolean) {
         }
     }
 
+    val labelColor = if (showNetworkPrefix) HomeBlue else OnGreenContainer
     Surface(
-        color = GreenContainer,
+        color = if (showNetworkPrefix) HomeBlueTint else GreenContainer,
+        shape = if (showNetworkPrefix) CircleShape else androidx.compose.ui.graphics.RectangleShape,
         modifier = Modifier.clickable {
             if (!hasLocationPermission) showPermissionInfo = true
         }
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.padding(
+                horizontal = if (showNetworkPrefix) 10.dp else 8.dp,
+                vertical = if (showNetworkPrefix) 7.dp else 4.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            WifiIcon(color = OnGreenContainer)
+            WifiIcon(color = labelColor)
             Text(
                 text = when {
                     paused -> "Paused"
                     !isWifiConnected -> "Not on Wi-Fi"
+                    showNetworkPrefix && wifiName != null ->
+                        "Wi-Fi: $wifiName" + (wifiBand?.let { " ($it)" } ?: "")
+                    showNetworkPrefix -> "Wi-Fi connected"
                     else -> wifiName ?: "Wi-Fi connected"
                 },
                 modifier = Modifier
                     .widthIn(max = 128.dp)
                     .basicMarquee(velocity = 18.dp),
-                color = OnGreenContainer,
-                fontSize = 12.sp,
+                color = labelColor,
+                fontSize = if (showNetworkPrefix) 11.sp else 12.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip
@@ -197,6 +206,13 @@ private fun createLocationAwareCallback(
 
         override fun onLost(network: Network) = onLost()
     }
+
+private fun wifiBandLabel(frequencyMhz: Int): String? = when (frequencyMhz) {
+    in 2_400..2_500 -> "2.4 GHz"
+    in 4_900..5_900 -> "5 GHz"
+    in 5_925..7_125 -> "6 GHz"
+    else -> null
+}
 
 private fun Context.hasWifiNamePermission(): Boolean =
     ContextCompat.checkSelfPermission(

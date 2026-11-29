@@ -7,7 +7,6 @@ import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.OnPrimary
 import app.unscroll.ui.theme.Outline
-import app.unscroll.ui.theme.SurfaceContainerLow
 import app.unscroll.ui.theme.Teal
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,13 +43,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Calendar
 
-private val HomeBlue = Color(0xFF2563EB)
-private val HomeBlueTint = Color(0xFFE5EAFE)
-private val HomeMintTint = Color(0xFFD9F7F1)
-private val HomeAmberTint = Color(0xFFFFEEDB)
-private val HomeAmber = Color(0xFFB45309)
+internal val HomeBlue = Color(0xFF2563EB)
+internal val HomeBlueTint = Color(0xFFE5EAFE)
+internal val HomeMintTint = Color(0xFFD9F7F1)
+internal val HomeAmberTint = Color(0xFFFFEEDB)
+internal val HomeAmber = Color(0xFFB45309)
 
 @Composable
 internal fun HomeHeader(onOpenSettings: () -> Unit) {
@@ -118,7 +116,7 @@ internal fun HomeDashboardContent(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        GreetingStatusCard(
+        DashboardHeroSection(
             monitoring, monitoringStatus, hasUsageAccess, onToggleMonitoring, onOpenSettings
         )
         EstimatedScrollingCard(sessionMinutes, sessionActive)
@@ -140,117 +138,7 @@ internal fun HomeDashboardContent(
 }
 
 @Composable
-private fun GreetingStatusCard(
-    monitoring: Boolean,
-    monitoringStatus: String,
-    hasUsageAccess: Boolean,
-    onToggleMonitoring: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val greeting = when (hour) {
-        in 5..11 -> "Good morning"
-        in 12..17 -> "Good afternoon"
-        else -> "Good evening"
-    }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Mindful Focus", color = Teal, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.45.sp)
-                Text(greeting, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-            }
-            BreathingPlantGlyph()
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f).clip(CircleShape)) {
-                WifiNetworkLabel(paused = !monitoring)
-            }
-            Surface(
-                modifier = Modifier.weight(1f).clip(CircleShape).clickable(onClick = onToggleMonitoring),
-                color = if (monitoring) HomeMintTint else SurfaceContainerLow,
-                shape = CircleShape
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (monitoring) Teal else Muted))
-                    Text(
-                        if (monitoring) "Active · Tap to Pause" else "Paused · Tap to Resume",
-                        color = if (monitoring) Teal else Muted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        if (!hasUsageAccess) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                    .clickable(onClick = onOpenSettings),
-                color = HomeAmberTint,
-                shape = RoundedCornerShape(11.dp)
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AccessWarningIcon()
-                    Text(
-                        "Usage Access is needed to read app usage.",
-                        modifier = Modifier.weight(1f),
-                        color = HomeAmber,
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text("Set up", color = HomeBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        } else if (monitoringStatus.isNotBlank()) {
-            Text(monitoringStatus, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun AccessWarningIcon() {
-    Canvas(Modifier.size(14.dp)) {
-        val stroke = 1.4.dp.toPx()
-        val triangle = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * .5f, size.height * .08f)
-            lineTo(size.width * .92f, size.height * .88f)
-            lineTo(size.width * .08f, size.height * .88f)
-            close()
-        }
-        drawPath(triangle, HomeAmber, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawLine(
-            HomeAmber,
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .34f),
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .59f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-        drawCircle(
-            HomeAmber,
-            radius = stroke * .75f,
-            center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .73f)
-        )
-    }
-}
-
-@Composable
-private fun BreathingPlantGlyph() {
+internal fun BreathingPlantGlyph() {
     Canvas(Modifier.size(32.dp)) {
         val stem = 1.7.dp.toPx()
         val centerX = size.width * 0.5f

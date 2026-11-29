@@ -49,8 +49,8 @@ internal fun SettingsAdvancedSection(
         ) {
             SettingsIconTile("advanced", Color(0xFFE8EDFF), Color(0xFF2563EB), 32.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Advanced Monitoring", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text("Sampling, idle reset, and intervention tests", color = Muted, fontSize = 10.sp)
+                Text("Advanced Monitoring", color = Ink, style = CardTitleStyle)
+                Text("Sampling, idle reset, and intervention tests", color = Muted, style = SmallLabelStyle)
             }
             SettingsGlyph(if (expanded) "collapse" else "expand", Teal, Modifier.size(18.dp))
         }
@@ -90,10 +90,10 @@ private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
             Modifier.fillMaxWidth().padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Intervention Tests", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Intervention Tests", color = Ink, style = CardTitleStyle)
             Text(
                 "Preview and test Unscroll's three intervention experiences. These manual tests do not represent an actual detected scrolling session.",
-                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp)
             )
             InterventionStage.entries.forEach { stage ->
                 val label = when (stage) {
@@ -113,7 +113,7 @@ private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
                         horizontal = 12.dp, vertical = 7.dp
                     )
                 ) {
-                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(label, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
         }

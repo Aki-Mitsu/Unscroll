@@ -55,8 +55,7 @@ internal fun SettingsPermissionRow(
                 title,
                 modifier = Modifier.weight(1f),
                 color = Ink,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+                style = CardTitleStyle
             )
             Spacer(Modifier.width(8.dp))
             StatusPill(
@@ -74,8 +73,7 @@ internal fun SettingsPermissionRow(
                 description,
                 modifier = Modifier.weight(1f),
                 color = Muted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
+                style = SupportingTextStyle
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -85,8 +83,7 @@ internal fun SettingsPermissionRow(
                     .clickable(onClick = onAction)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 color = Teal,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                style = SupportingTextStyle.copy(fontWeight = FontWeight.Medium)
             )
         }
     }
@@ -105,10 +102,10 @@ internal fun SettingsActionRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Muted, fontSize = 12.sp)
+            Text(title, color = Ink, style = CardTitleStyle)
+            Text(description, color = Muted, style = SupportingTextStyle)
         }
-        TextButton(onClick = onAction) { Text(actionLabel, fontSize = 12.sp) }
+        TextButton(onClick = onAction) { Text(actionLabel, style = SupportingTextStyle) }
     }
 }
 
@@ -129,8 +126,8 @@ internal fun SettingsControl(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(title, color = Ink, style = CardTitleStyle)
+            Text(description, color = Muted, style = SupportingTextStyle.copy(lineHeight = 16.sp))
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -141,8 +138,7 @@ internal fun SettingsControl(
                 Text(
                     value,
                     color = Teal,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = SupportingTextStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1
                 )
             }

@@ -109,12 +109,12 @@ internal fun SettingsSectionTitle(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(title, color = Ink, style = SectionHeadingStyle, modifier = Modifier.weight(1f))
             if (trailingLabel != null) {
-                Text(trailingLabel, color = SettingsBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(trailingLabel, color = SettingsBlue, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
             }
         }
-        if (subtitle != null) Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
+        if (subtitle != null) Text(subtitle, color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp))
     }
 }
 
@@ -143,8 +143,8 @@ internal fun MonitoringStatusCard(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 SettingsIconTile("monitoring", SettingsBlueTint, SettingsBlue, 34.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Monitoring Status", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (monitoring) "Running automatically" else "Monitoring is paused", color = Muted, fontSize = 10.sp)
+                    Text("Monitoring Status", color = Ink, style = CardTitleStyle)
+                    Text(if (monitoring) "Running automatically" else "Monitoring is paused", color = Muted, style = SupportingTextStyle)
                 }
                 SettingsBadge(if (monitoring) "ACTIVE" else "PAUSED", monitoring)
             }
@@ -156,8 +156,7 @@ internal fun MonitoringStatusCard(
                     else -> "Unscroll checks selected social apps in the background."
                 },
                 color = Muted,
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
+                style = SupportingTextStyle.copy(lineHeight = 14.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -174,7 +173,7 @@ internal fun MonitoringStatusCard(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingsGlyph(if (monitoring) "pause" else "play", if (monitoring) SettingsBlue else Color.White, Modifier.size(12.dp))
-                        Text(if (monitoring) "Pause Monitoring" else "Resume Monitoring", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (monitoring) "Pause Monitoring" else "Resume Monitoring", style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
                     }
                 }
             }
@@ -196,8 +195,8 @@ internal fun MonitoredAppsCard(
             ) {
                 SettingsAppIconTile(app.name, app.key, app.tint, 32.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(app.name, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(app.description, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.name, color = Ink, style = SupportingTextStyle.copy(fontWeight = FontWeight.SemiBold))
+                    Text(app.description, color = Muted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Switch(
                     checked = app.enabled,
@@ -243,9 +242,9 @@ internal fun SettingsPermissionRow(
             30.dp
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Ink, style = SupportingTextStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             SettingsBadge(status, granted)
-            Text(description, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(description, color = Muted, style = SmallLabelStyle.copy(lineHeight = 14.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Button(
             onClick = onManage,
@@ -277,7 +276,7 @@ internal fun SettingsBadge(label: String, granted: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (attentionNeeded) SettingsGlyph("warning", foreground, Modifier.size(10.dp))
-            Text(label, color = foreground, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = foreground, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
         }
     }
 }

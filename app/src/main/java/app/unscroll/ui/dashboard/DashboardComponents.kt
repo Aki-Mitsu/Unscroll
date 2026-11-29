@@ -1,6 +1,7 @@
 package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.theme.*
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.NumericFamily
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.data.network.UsageSnapshot
@@ -61,7 +62,7 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
             detail = mobileRemaining ?: if (monitoredAppKeys.isEmpty()) "No apps selected" else "$mobileCap MB daily mobile budget",
             networkLabel = if (monitoredAppKeys.isEmpty()) "Select apps in Settings" else "Combined active app budgets: $mobileCap MB/day",
             progress = mobileProgress,
-            icon = "▥",
+            icon = "cellular",
             accent = DashboardBlue,
             iconBackground = DashboardBlueTint,
             modifier = Modifier.weight(1f)
@@ -80,33 +81,7 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
     }
 }
 
-@Composable
-internal fun WifiIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(18.dp)) {
-        val strokeWidth = 1.8.dp.toPx()
-        val outerArc = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * 0.12f, size.height * 0.42f)
-            quadraticTo(
-                size.width * 0.5f, size.height * 0.07f,
-                size.width * 0.88f, size.height * 0.42f
-            )
-        }
-        val innerArc = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * 0.29f, size.height * 0.62f)
-            quadraticTo(
-                size.width * 0.5f, size.height * 0.43f,
-                size.width * 0.71f, size.height * 0.62f
-            )
-        }
-        drawPath(outerArc, color, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-        drawPath(innerArc, color, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-        drawCircle(
-            color,
-            radius = 1.5.dp.toPx(),
-            center = Offset(size.width * 0.5f, size.height * 0.78f)
-        )
-    }
-}
+
 
 @Composable
 private fun BudgetCard(
@@ -126,17 +101,16 @@ private fun BudgetCard(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(iconBackground), contentAlignment = Alignment.Center) {
-                if (icon == "wifi") WifiIcon(accent) else Text(icon, color = accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(iconBackground), contentAlignment = Alignment.Center) {
+                SettingsGlyph(icon, accent, Modifier.size(minOf(18.dp, UnscrollDimensions.StandardIconSize)))
             }
             Text(
                 progress?.let { "${(it * 100).toInt()}% cap" } ?: "Usage only",
                 color = if (progress != null) accent else Muted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
+                style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium)
             )
         }
-        Text(title, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = Muted, style = SupportingTextStyle)
         Text(
             amount,
             color = Ink,
@@ -146,9 +120,9 @@ private fun BudgetCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(detail, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = Muted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (progress != null) ProgressTrack(progress, accent = accent, height = 6.dp)
-        Text(networkLabel, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(networkLabel, color = Muted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -216,30 +190,10 @@ internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun NavigationGlyph(index: Int, color: Color) {
-    Canvas(Modifier.size(21.dp)) {
-        val stroke = 1.8.dp.toPx()
-        when (index) {
-            0 -> {
-                val gap = size.width * 0.12f
-                val tile = (size.width - gap) / 2f
-                drawRoundRect(color, Offset(0f, 0f), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                drawRoundRect(color, Offset(tile + gap, 0f), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                drawRoundRect(color, Offset(0f, tile + gap), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                drawRoundRect(color, Offset(tile + gap, tile + gap), androidx.compose.ui.geometry.Size(tile, tile), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-            }
-            1 -> {
-                drawCircle(color, radius = size.minDimension * 0.38f, style = Stroke(stroke))
-                drawLine(color, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.5f, size.height * 0.25f), stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.68f, size.height * 0.58f), stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(size.width * 0.36f, size.height * 0.06f), Offset(size.width * 0.64f, size.height * 0.06f), stroke, cap = StrokeCap.Round)
-            }
-            else -> {
-                listOf(0.22f, 0.5f, 0.78f).forEachIndexed { i, y ->
-                    drawLine(color, Offset(size.width * 0.08f, size.height * y), Offset(size.width * 0.92f, size.height * y), stroke, cap = StrokeCap.Round)
-                    val knobX = listOf(0.36f, 0.7f, 0.48f)[i]
-                    drawCircle(color, radius = stroke * 1.5f, center = Offset(size.width * knobX, size.height * y))
-                }
-            }
-        }
+    val name = when (index) {
+        0 -> "home"
+        1 -> "budget"
+        else -> "settings"
     }
+    SettingsGlyph(name, color, Modifier.size(UnscrollDimensions.StandardIconSize))
 }

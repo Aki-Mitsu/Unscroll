@@ -4,9 +4,11 @@ import app.unscroll.ui.theme.Card
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.SurfaceContainerLow
 import app.unscroll.ui.theme.Teal
-import androidx.compose.foundation.Canvas
+import app.unscroll.ui.settings.SettingsGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,8 +81,7 @@ internal fun DashboardHeroSection(
         Text(
             "Uses network activity as a general signal of app use, not exact screen time.",
             color = Muted,
-            fontSize = 10.sp,
-            lineHeight = 13.sp,
+            style = SupportingTextStyle.copy(lineHeight = 13.sp),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -112,8 +111,7 @@ internal fun DashboardHeroSection(
                 Text(
                     if (monitoring) "Active" else "Paused",
                     color = if (monitoring) Teal else Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Surface(
                     color = Color.White.copy(alpha = 0.65f),
@@ -127,8 +125,7 @@ internal fun DashboardHeroSection(
                         Text(
                             if (monitoring) "Pause" else "Resume",
                             color = if (monitoring) Teal else Ink,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
                         )
                         MonitoringChevron(color = if (monitoring) Teal else Ink)
                     }
@@ -153,20 +150,18 @@ internal fun DashboardHeroSection(
                         "Usage Access is needed to read app usage.",
                         modifier = Modifier.weight(1f),
                         color = HomeAmber,
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
+                        style = SupportingTextStyle.copy(lineHeight = 13.sp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("Set up", color = HomeBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Set up", color = HomeBlue, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
         } else if (statusDetail != null) {
             Text(
                 statusDetail,
                 color = Muted,
-                fontSize = 9.sp,
-                lineHeight = 12.sp,
+                style = SmallLabelStyle.copy(lineHeight = 12.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -176,47 +171,10 @@ internal fun DashboardHeroSection(
 
 @Composable
 private fun MonitoringChevron(color: Color) {
-    Canvas(Modifier.size(10.dp)) {
-        val stroke = 1.4.dp.toPx()
-        drawLine(
-            color,
-            androidx.compose.ui.geometry.Offset(size.width * .2f, size.height * .38f),
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .66f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color,
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .66f),
-            androidx.compose.ui.geometry.Offset(size.width * .8f, size.height * .38f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-    }
+    SettingsGlyph("expand", color, Modifier.size(10.dp))
 }
 
 @Composable
 private fun AccessWarningIcon() {
-    Canvas(Modifier.size(14.dp)) {
-        val stroke = 1.4.dp.toPx()
-        val triangle = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * .5f, size.height * .08f)
-            lineTo(size.width * .92f, size.height * .88f)
-            lineTo(size.width * .08f, size.height * .88f)
-            close()
-        }
-        drawPath(triangle, HomeAmber, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawLine(
-            HomeAmber,
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .34f),
-            androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .59f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-        drawCircle(
-            HomeAmber,
-            radius = stroke * .75f,
-            center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .73f)
-        )
-    }
+    SettingsGlyph("warning", HomeAmber, Modifier.size(14.dp))
 }

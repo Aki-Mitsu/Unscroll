@@ -3,8 +3,8 @@ package app.unscroll.ui.dashboard
 import app.unscroll.data.network.MonitoredAppUsage
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.ui.settings.SettingsAppGlyph
 import app.unscroll.ui.theme.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,25 +22,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 
-private data class AppTarget(val name: String, val key: String, val fallbackIcon: String)
+private data class AppTarget(val name: String, val key: String)
 
 private val monitoredTargets = listOf(
-    AppTarget("TikTok", BudgetConfig.TIKTOK, "▶"),
-    AppTarget("Instagram", BudgetConfig.INSTAGRAM, "◎"),
-    AppTarget("Facebook", BudgetConfig.FACEBOOK, "f")
+    AppTarget("TikTok", BudgetConfig.TIKTOK),
+    AppTarget("Instagram", BudgetConfig.INSTAGRAM),
+    AppTarget("Facebook", BudgetConfig.FACEBOOK)
 )
 
 @Composable
@@ -67,8 +63,7 @@ internal fun MonitoredApps(
             Text(
                 "Monitored Applications",
                 color = Ink,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = SectionHeadingStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -77,8 +72,7 @@ internal fun MonitoredApps(
             Text(
                 "Manage All",
                 color = HomeLinkBlue,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = SupportingTextStyle.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onManageAll).padding(5.dp)
             )
         }
@@ -94,7 +88,7 @@ internal fun MonitoredApps(
                         .clickable { onFilter(index) }.padding(vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = if (selected) HomeLinkBlue else Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(label, color = if (selected) HomeLinkBlue else Muted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
                 }
             }
         }
@@ -102,7 +96,7 @@ internal fun MonitoredApps(
             Text(
                 usageMessage,
                 color = Muted,
-                fontSize = 10.sp,
+                style = SupportingTextStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
@@ -110,8 +104,7 @@ internal fun MonitoredApps(
             Text(
                 if (refreshingUsage) "Updating" else "Refresh",
                 color = HomeLinkBlue,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium),
                 modifier = Modifier.clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !refreshingUsage, onClick = onRefreshUsage).padding(5.dp)
             )
@@ -120,7 +113,7 @@ internal fun MonitoredApps(
             Text(
                 "No apps selected. Turn on an app in Settings to monitor its usage.",
                 color = Muted,
-                fontSize = 11.sp,
+                style = SupportingTextStyle,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Card)
                     .padding(horizontal = 12.dp, vertical = 14.dp)
             )
@@ -138,7 +131,7 @@ internal fun MonitoredApps(
             Text(
                 "Per-app usage is unavailable. Check Usage Access and Android network statistics support.",
                 color = Muted,
-                fontSize = 11.sp,
+                style = SupportingTextStyle,
                 modifier = Modifier.clickable(onClick = onOpenSettings).padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }
@@ -159,17 +152,6 @@ private fun AppDetailCard(
     mobileCapMb: Int,
     filter: Int
 ) {
-    val context = LocalContext.current
-    val packageCandidates = when (target.key) {
-        BudgetConfig.TIKTOK -> listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")
-        BudgetConfig.INSTAGRAM -> listOf("com.instagram.android", "com.instagram.lite")
-        else -> listOf("com.facebook.katana", "com.facebook.lite")
-    }
-    val iconBitmap = remember(target.key) {
-        packageCandidates.firstNotNullOfOrNull { packageName ->
-            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap().asImageBitmap() }.getOrNull()
-        }
-    }
     val mobileBytes = reading?.mobileBytes
     val wifiBytes = reading?.wifiBytes
     val capBytes = mobileCapMb.coerceAtLeast(0) * 1024L * 1024L
@@ -214,30 +196,26 @@ private fun AppDetailCard(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(HomeLinkTint),
+                Modifier.size(38.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(HomeLinkTint),
                 contentAlignment = Alignment.Center
             ) {
-                if (iconBitmap != null) {
-                    Image(iconBitmap, contentDescription = "${target.name} icon", modifier = Modifier.size(34.dp))
-                } else {
-                    Text(target.fallbackIcon, color = HomeLinkBlue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                }
+                SettingsAppGlyph(target.name, target.key, HomeLinkBlue, Modifier.size(32.dp))
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(target.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text(target.name, color = Ink, style = CardTitleStyle)
+                Text(status, color = statusColor, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(highlightedLabel, color = Muted, fontSize = 9.sp)
-                Text(usageSummary, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(highlightedLabel, color = Muted, style = SmallLabelStyle)
+                Text(usageSummary, color = Ink, style = SupportingTextStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 budgetAndBreakdown,
                 color = Ink,
-                fontSize = 9.sp,
+                style = SmallLabelStyle,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -246,15 +224,14 @@ private fun AppDetailCard(
             Text(
                 progress?.let { "${(it * 100).toInt()}%" } ?: "—",
                 color = if (progress != null && progress >= 1f) HomeBudgetAmber else appAccent,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
+                style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
             )
         }
         Text(
             if (filter == 2) "Wi-Fi usage is tracked separately without a budget"
             else "Daily mobile budget: $mobileCapMb MB",
             color = Muted,
-            fontSize = 9.sp
+            style = SmallLabelStyle
         )
         if (progress != null) HomeProgressTrack(progress, appAccent)
     }

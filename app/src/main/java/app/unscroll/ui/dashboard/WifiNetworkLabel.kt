@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.GreenContainer
 import app.unscroll.ui.theme.OnGreenContainer
 
@@ -137,7 +139,7 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            WifiIcon(color = labelColor)
+            SettingsGlyph("wifi", labelColor, Modifier.size(18.dp))
             Text(
                 text = when {
                     paused -> "Paused"

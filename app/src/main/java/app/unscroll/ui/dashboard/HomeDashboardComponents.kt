@@ -3,8 +3,10 @@ package app.unscroll.ui.dashboard
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsAppMark
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.OnPrimary
@@ -12,7 +14,9 @@ import app.unscroll.ui.theme.Outline
 import app.unscroll.ui.theme.PrimaryActionBlue
 import app.unscroll.ui.theme.PrimaryText
 import app.unscroll.ui.theme.Teal
+import app.unscroll.ui.theme.SectionHeadingStyle
 import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -93,24 +97,14 @@ internal fun HomeHeader(onOpenSettings: () -> Unit) {
             color = PrimaryActionBlue,
             shape = CircleShape
         ) {
-            Box(contentAlignment = Alignment.Center) { ProfileSettingsGlyph() }
+            Box(contentAlignment = Alignment.Center) {
+                SettingsGlyph("profile", Color.White, Modifier.size(UnscrollDimensions.HeaderIconSize))
+            }
         }
     }
 }
 
-@Composable
-private fun ProfileSettingsGlyph() {
-    Canvas(Modifier.size(UnscrollDimensions.HeaderIconSize)) {
-        val sw = 1.7.dp.toPx()
-        drawCircle(Color.White, radius = size.width * 0.16f, center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.32f), style = Stroke(sw))
-        drawArc(
-            Color.White, 205f, 130f, false,
-            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.42f),
-            size = androidx.compose.ui.geometry.Size(size.width * 0.64f, size.height * 0.48f),
-            style = Stroke(sw, cap = StrokeCap.Round)
-        )
-    }
-}
+
 
 @Composable
 internal fun HomeDashboardContent(
@@ -184,7 +178,7 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ImpactGlyph()
-                Text("Doomscroll Impact", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Doomscroll Impact", color = Ink, style = CardTitleStyle)
             }
             HomePill("Daily threshold N/A", HomeAmberTint, HomeAmber)
         }
@@ -200,9 +194,7 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
                 Text(
                     "PASSIVE FLOW",
                     color = Muted,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 )
                 Text(
                     "N/A",
@@ -214,15 +206,15 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ClockGlyph()
-                    Text("Today", color = Muted, fontSize = 10.sp)
+                    Text("Today", color = Muted, style = SmallLabelStyle)
                 }
             }
         }
-        Text("Estimated Scrolling Time", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Estimated Scrolling Time", color = Ink, style = SectionHeadingStyle)
         Text(
             "A daily estimate is not available yet.",
             color = Muted,
-            fontSize = 11.sp,
+            style = SupportingTextStyle,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         if (sessionActive) {
@@ -230,8 +222,7 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
                 Text(
                     "Network-confirmed session · $sessionMinutes active min",
                     color = HomeAmber,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
@@ -257,14 +248,14 @@ private fun BreatherCard(onTakeBreak: () -> Unit) {
             BreathingPlantGlyph()
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Take a 5-minute breather", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text("Pause, breathe, then return with intention.", color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Take a 5-minute breather", color = Ink, style = CardTitleStyle)
+            Text("Pause, breathe, then return with intention.", color = Muted, style = SupportingTextStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Button(
             onClick = onTakeBreak,
             shape = RoundedCornerShape(9.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 9.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HomeBlue, contentColor = OnPrimary)
-        ) { Text("Start", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text("Start", style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)) }
     }
 }

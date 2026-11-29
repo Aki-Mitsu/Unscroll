@@ -2,6 +2,10 @@ package app.unscroll.ui.budgets
 
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.ui.theme.PageHeadingStyle
+import app.unscroll.ui.theme.SectionHeadingStyle
+import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.SupportingTextStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -58,19 +61,18 @@ internal fun BudgetsScreen(
             MonitoringStatusBanner(monitoringEnabled, monitoringStatus)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Budgets & Limits", color = BudgetInk, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Budgets & Limits", color = BudgetInk, style = PageHeadingStyle)
                 Text(
                     "Set daily data boundaries for the apps you monitor.",
                     color = BudgetMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                    style = SupportingTextStyle.copy(lineHeight = 17.sp)
                 )
                 usage?.sampledAtMillis?.takeIf { it > 0L }?.let { sampledAt ->
                     Text(
                         java.text.SimpleDateFormat("'Updated 'h:mm a", java.util.Locale.getDefault())
                             .format(java.util.Date(sampledAt)),
                         color = BudgetMuted,
-                        fontSize = 10.sp
+                        style = SmallLabelStyle
                     )
                 }
             }
@@ -78,7 +80,7 @@ internal fun BudgetsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NetworkUsageCard(
                     title = "Cellular",
-                    icon = "▥",
+                    icon = "cellular",
                     usedBytes = mobileUsage,
                     detail = "Daily cap · $mobileBudget MB",
                     progress = mobileUsage?.let { usageProgress(it, mobileBudget) },
@@ -86,7 +88,7 @@ internal fun BudgetsScreen(
                 )
                 NetworkUsageCard(
                     title = "Wi-Fi",
-                    icon = "⌁",
+                    icon = "wifi",
                     usedBytes = wifiUsage,
                     detail = "Tracked separately · no budget",
                     progress = null,
@@ -121,8 +123,8 @@ internal fun BudgetsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Tracked Platforms", color = BudgetInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("${activeApps.size} monitored apps", color = BudgetMuted, fontSize = 10.sp)
+                        Text("Tracked Platforms", color = BudgetInk, style = SectionHeadingStyle)
+                        Text("${activeApps.size} monitored apps", color = BudgetMuted, style = SmallLabelStyle)
                     }
                     RefreshUsageAction(
                         refreshing = refreshingUsage,
@@ -130,13 +132,13 @@ internal fun BudgetsScreen(
                     )
                 }
                 if (activeApps.isEmpty()) {
-                    Text("Enable an app in Settings to see its tracked usage and budget.", color = BudgetMuted, fontSize = 11.sp)
+                    Text("Enable an app in Settings to see its tracked usage and budget.", color = BudgetMuted, style = SupportingTextStyle)
                 }
                 activeApps.forEach { app ->
                     val savedCap = config.capFor(app.key)
                     AppBudgetCard(
                         name = app.name,
-                        fallbackIcon = app.icon,
+                        appKey = app.key,
                         description = app.description,
                         reading = usage?.apps?.firstOrNull { it.name == app.name },
                         mobileBudget = config.mobileCapFor(app.key),

@@ -3,12 +3,16 @@ package app.unscroll.ui.budgets
 import app.unscroll.data.network.MonitoredAppUsage
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.dashboard.formatUsage
+import app.unscroll.ui.settings.SettingsAppGlyph
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SmallLabelStyle
 import app.unscroll.ui.theme.Soft
+import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.Track
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,21 +32,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 import kotlin.math.abs
 
 internal val BudgetInk = Color(0xFF10182B)
@@ -77,26 +75,26 @@ internal fun NetworkUsageCard(
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
-                Text(icon, color = if (title == "Wi-Fi") BudgetTeal else BudgetBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
+                SettingsGlyph(icon, if (icon == "wifi") BudgetTeal else BudgetBlue, Modifier.size(18.dp))
             }
             Spacer(Modifier.width(7.dp))
-            Text(title, color = BudgetInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(title, color = BudgetInk, style = CardTitleStyle, modifier = Modifier.weight(1f), maxLines = 1)
             if (progress != null) {
-                Text("${(progress * 100).toInt()}%", color = BudgetBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("${(progress * 100).toInt()}%", color = BudgetBlue, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
             }
         }
         Text(usedBytes?.let(::formatUsage) ?: "—", color = BudgetInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Used today", color = BudgetMuted, fontSize = 10.sp)
+        Text("Used today", color = BudgetMuted, style = SmallLabelStyle)
         if (progress != null) BudgetProgress(progress)
-        Text(detail, color = BudgetMuted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = BudgetMuted, style = SmallLabelStyle.copy(lineHeight = 13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 internal fun AppBudgetCard(
     name: String,
-    fallbackIcon: String,
+    appKey: String,
     description: String,
     reading: MonitoredAppUsage?,
     mobileBudget: Int,
@@ -104,17 +102,6 @@ internal fun AppBudgetCard(
 ) {
     val usedBytes = reading?.takeIf { it.installed }?.mobileBytes
     val progress = usedBytes?.let { usageProgress(it, mobileBudget) }
-    val context = LocalContext.current
-    val packageCandidates = when (name) {
-        "TikTok" -> listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")
-        "Instagram" -> listOf("com.instagram.android", "com.instagram.lite")
-        else -> listOf("com.facebook.katana", "com.facebook.lite")
-    }
-    val appIcon = remember(name) {
-        packageCandidates.firstNotNullOfOrNull { packageName ->
-            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap().asImageBitmap() }.getOrNull()
-        }
-    }
     val status = when {
         progress == null -> "Usage unavailable"
         progress >= 1f -> "Limit reached"
@@ -126,29 +113,28 @@ internal fun AppBudgetCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
-                if (appIcon != null) Image(appIcon, contentDescription = "$name icon", modifier = Modifier.size(36.dp))
-                else Text(fallbackIcon, color = BudgetBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
+                SettingsAppGlyph(name, appKey, BudgetBlue, Modifier.size(34.dp))
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(description, color = BudgetMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, color = BudgetInk, style = CardTitleStyle)
+                Text(description, color = BudgetMuted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(status, color = if (progress != null && progress >= 1f) BudgetAmber else BudgetTeal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (progress == null) "—" else "${(progress * 100).toInt()}%", color = BudgetInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(status, color = if (progress != null && progress >= 1f) BudgetAmber else BudgetTeal, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
+            Text(if (progress == null) "—" else "${(progress * 100).toInt()}%", color = BudgetInk, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
         }
         BudgetProgress(progress)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${if (reading?.installed == false) "—" else usedBytes?.let(::formatUsage) ?: "—"} / ${mobileBudget} MB",
-                color = BudgetInk, fontSize = 11.sp, fontWeight = FontWeight.Medium
+                color = BudgetInk, style = SupportingTextStyle.copy(fontWeight = FontWeight.Medium)
             )
-            Text(remainingLabel(usedBytes, mobileBudget), color = BudgetMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(remainingLabel(usedBytes, mobileBudget), color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
         }
-        Text("Daily mobile budget: $savedCap MB", color = BudgetMuted, fontSize = 10.sp)
+        Text("Daily mobile budget: $savedCap MB", color = BudgetMuted, style = SmallLabelStyle)
     }
 }
 
@@ -173,38 +159,14 @@ internal fun RefreshUsageAction(refreshing: Boolean, onClick: () -> Unit) {
         Text(
             if (refreshing) "Updating…" else "Refresh",
             color = actionColor,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
+            style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
         )
     }
 }
 
 @Composable
 private fun RefreshUsageGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val stroke = 1.7.dp.toPx()
-        drawArc(
-            color,
-            startAngle = 45f,
-            sweepAngle = 275f,
-            useCenter = false,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
-        drawLine(
-            color,
-            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .18f),
-            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .43f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color,
-            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .18f),
-            androidx.compose.ui.geometry.Offset(size.width * .61f, size.height * .21f),
-            stroke,
-            cap = StrokeCap.Round
-        )
-    }
+    SettingsGlyph("refresh", color, Modifier.size(16.dp))
 }
 
 @Composable
@@ -215,7 +177,7 @@ internal fun UsageUnavailableCard(message: String, onOpenSettings: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(message, color = BudgetInk, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+        Text(message, color = BudgetInk, style = SupportingTextStyle.copy(lineHeight = 15.sp), modifier = Modifier.weight(1f))
         TextButton(onClick = onOpenSettings) { Text("Settings", color = BudgetBlue, fontWeight = FontWeight.SemiBold) }
     }
 }
@@ -229,8 +191,8 @@ internal fun StudyZonePreferenceCard(enabled: Boolean, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Study Zone preference", color = BudgetInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text("Existing optional Wi-Fi setting; separate from mobile totals.", color = BudgetMuted, fontSize = 11.sp)
+            Text("Study Zone preference", color = BudgetInk, style = CardTitleStyle)
+            Text("Existing optional Wi-Fi setting; separate from mobile totals.", color = BudgetMuted, style = SupportingTextStyle)
         }
         Switch(checked = enabled, onCheckedChange = { onToggle() })
     }

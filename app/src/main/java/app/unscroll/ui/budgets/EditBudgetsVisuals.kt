@@ -1,8 +1,6 @@
 package app.unscroll.ui.budgets
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,7 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,15 +21,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
-
+import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.ui.settings.SettingsAppGlyph
+import app.unscroll.ui.theme.UnscrollDimensions
 private val GlyphInk = Color(0xFF10182B)
 private val GlyphBlue = Color(0xFF064BCB)
 private val GlyphTeal = Color(0xFF006B5F)
@@ -49,19 +45,7 @@ internal fun EditBackGlyph() {
     }
 }
 
-@Composable
-internal fun EditProfileGlyph() {
-    Canvas(Modifier.size(19.dp)) {
-        val stroke = 1.7.dp.toPx()
-        drawCircle(Color.White, radius = size.minDimension * .16f, center = Offset(size.width * .5f, size.height * .3f), style = Stroke(stroke))
-        drawArc(
-            Color.White, 205f, 130f, false,
-            topLeft = Offset(size.width * .16f, size.height * .4f),
-            size = Size(size.width * .68f, size.height * .5f),
-            style = Stroke(stroke, cap = StrokeCap.Round)
-        )
-    }
-}
+
 
 @Composable
 internal fun ThresholdSlidersGlyph() {
@@ -110,56 +94,31 @@ internal fun SaveCheckGlyph() {
 
 @Composable
 internal fun EditPlatformIcon(name: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val packageNames = remember(name) {
-        when (name) {
-            "TikTok" -> listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")
-            "Instagram" -> listOf("com.instagram.android", "com.instagram.lite")
-            else -> listOf("com.facebook.katana", "com.facebook.lite")
-        }
+    val key = when (name) {
+        "TikTok" -> BudgetConfig.TIKTOK
+        "Instagram" -> BudgetConfig.INSTAGRAM
+        else -> BudgetConfig.FACEBOOK
     }
-    val icon = remember(name) {
-        packageNames.firstNotNullOfOrNull { packageName ->
-            runCatching {
-                context.packageManager.getApplicationIcon(packageName)
-                    .toBitmap(48, 48, Bitmap.Config.ARGB_8888)
-                    .asImageBitmap()
-            }.getOrNull()
-        }
+    val tint = when (name) {
+        "Instagram" -> Color(0xFFC13584)
+        "Facebook" -> Color(0xFF0866FF)
+        else -> GlyphInk
     }
-    val shape = RoundedCornerShape(11.dp)
     Box(
-        modifier.clip(shape).background(GlyphTint),
+        modifier.clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(GlyphTint),
         contentAlignment = Alignment.Center
     ) {
-        if (icon != null) {
-            Image(
-                bitmap = icon,
-                contentDescription = "$name app icon",
-                modifier = Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(8.dp))
-            )
-        } else {
-            val fallback = when (name) {
-                "TikTok" -> "T"
-                "Instagram" -> "IG"
-                else -> "f"
-            }
-            Text(
-                fallback,
-                color = when (name) {
-                    "Instagram" -> Color(0xFFC13584)
-                    "Facebook" -> Color(0xFF0866FF)
-                    else -> GlyphInk
-                },
-                fontSize = if (fallback.length > 1) 13.sp else 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        SettingsAppGlyph(
+            name,
+            key,
+            tint,
+            Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(8.dp))
+        )
     }
 }
 
 @Composable
-internal fun SegmentedAllocationBar(config: app.unscroll.domain.budgets.BudgetConfig) {
+internal fun SegmentedAllocationBar(config: BudgetConfig) {
     val values = listOf(config.tiktokDailyMb, config.instagramDailyMb, config.facebookDailyMb)
     val colors = listOf(GlyphBlue, Color(0xFF12BFAE), Color(0xFFFFB84D))
     val total = values.sum().coerceAtLeast(1)

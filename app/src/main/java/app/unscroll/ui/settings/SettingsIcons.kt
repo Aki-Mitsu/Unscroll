@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import app.unscroll.ui.theme.UnscrollDimensions
 
 @Composable
 internal fun SettingsIconTile(
@@ -30,15 +30,25 @@ internal fun SettingsIconTile(
     size: Dp
 ) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(9.dp)).background(background),
+        Modifier.size(size).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(background),
         contentAlignment = Alignment.Center
     ) {
-        SettingsGlyph(name, foreground, Modifier.size(size * .54f))
+        SettingsGlyph(name, foreground, Modifier.size(minOf(size * .54f, UnscrollDimensions.StandardIconSize)))
     }
 }
 
 @Composable
 internal fun SettingsAppIconTile(name: String, key: String, tint: Color, size: Dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(tint.copy(alpha = .10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        SettingsAppGlyph(name, key, tint, Modifier.size(size * .84f))
+    }
+}
+
+@Composable
+internal fun SettingsAppGlyph(name: String, key: String, tint: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val packages = when (key) {
         "tiktok" -> listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")
@@ -50,13 +60,8 @@ internal fun SettingsAppIconTile(name: String, key: String, tint: Color, size: D
             runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap().asImageBitmap() }.getOrNull()
         }
     }
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = .10f)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (icon != null) Image(icon, contentDescription = "$name app icon", modifier = Modifier.size(size * .78f))
-        else SettingsGlyph(key, tint, Modifier.size(size * .54f))
-    }
+    if (icon != null) Image(icon, contentDescription = "$name app icon", modifier = modifier)
+    else SettingsGlyph(key, tint, modifier)
 }
 
 @Composable
@@ -181,6 +186,70 @@ internal fun SettingsGlyph(name: String, color: Color, modifier: Modifier = Modi
             }
             "expand" -> path(.25f to .39f, .5f to .64f, .75f to .39f)
             "collapse" -> path(.25f to .61f, .5f to .36f, .75f to .61f)
+            "wifi" -> {
+                fun arc(left: Float, top: Float, right: Float, bottom: Float) {
+                    val p = Path().apply {
+                        moveTo(left * size.width, bottom * size.height)
+                        quadraticTo(size.width * .5f, top * size.height, right * size.width, bottom * size.height)
+                    }
+                    drawPath(p, color, style = Stroke(sw, cap = StrokeCap.Round))
+                }
+                arc(.12f, .12f, .88f, .48f)
+                arc(.28f, .36f, .72f, .65f)
+                arc(.42f, .58f, .58f, .77f)
+                circle(.5f, .84f, .045f, true)
+            }
+            "cellular" -> {
+                val heights = listOf(.24f, .4f, .58f, .76f)
+                heights.forEachIndexed { index, height ->
+                    val left = .18f + index * .18f
+                    drawRoundRect(
+                        color,
+                        androidx.compose.ui.geometry.Offset(size.width * left, size.height * (.84f - height)),
+                        androidx.compose.ui.geometry.Size(size.width * .12f, size.height * height),
+                        androidx.compose.ui.geometry.CornerRadius(sw)
+                    )
+                }
+            }
+            "information" -> {
+                circle(.5f, .5f, .4f)
+                line(.5f, .44f, .5f, .72f)
+                circle(.5f, .29f, .035f, true)
+            }
+            "edit" -> {
+                line(.28f, .72f, .68f, .32f)
+                line(.68f, .32f, .78f, .42f)
+                line(.78f, .42f, .38f, .82f)
+                line(.28f, .72f, .24f, .86f)
+                line(.24f, .86f, .38f, .82f)
+            }
+            "refresh" -> {
+                drawArc(color, 45f, 285f, false,
+                    androidx.compose.ui.geometry.Offset(size.width * .16f, size.height * .16f),
+                    androidx.compose.ui.geometry.Size(size.width * .68f, size.height * .68f),
+                    style = Stroke(sw, cap = StrokeCap.Round))
+                path(.68f to .13f, .84f to .16f, .81f to .33f)
+            }
+            "home" -> {
+                val tile = .32f
+                listOf(0f to 0f, .44f to 0f, 0f to .44f, .44f to .44f).forEach { (x, y) ->
+                    drawRoundRect(color,
+                        androidx.compose.ui.geometry.Offset(size.width * (.12f + x), size.height * (.12f + y)),
+                        androidx.compose.ui.geometry.Size(size.width * tile, size.height * tile),
+                        androidx.compose.ui.geometry.CornerRadius(sw))
+                }
+            }
+            "budget" -> {
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(size.width * .15f, size.height * .2f),
+                    androidx.compose.ui.geometry.Size(size.width * .7f, size.height * .62f),
+                    androidx.compose.ui.geometry.CornerRadius(sw), style = Stroke(sw))
+                line(.28f, .43f, .72f, .43f)
+                line(.28f, .59f, .56f, .59f)
+            }
+            "settings" -> {
+                line(.15f, .27f, .85f, .27f); line(.15f, .5f, .85f, .5f); line(.15f, .73f, .85f, .73f)
+                circle(.36f, .27f, .09f, true); circle(.67f, .5f, .09f, true); circle(.46f, .73f, .09f, true)
+            }
             "custom" -> circle(.5f, .5f, .3f)
             else -> circle(.5f, .5f, .28f)
         }

@@ -1,6 +1,7 @@
 package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.ui.settings.SettingsGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,7 +67,7 @@ internal fun EditBudgetsHeader(onBack: () -> Unit, onProfile: () -> Unit) {
                 .clickable(onClickLabel = "Open Settings", onClick = onProfile)
                 .semantics { contentDescription = "Open Settings" },
             contentAlignment = Alignment.Center
-        ) { EditProfileGlyph() }
+        ) { SettingsGlyph("profile", Color.White, Modifier.size(19.dp)) }
     }
 }
 

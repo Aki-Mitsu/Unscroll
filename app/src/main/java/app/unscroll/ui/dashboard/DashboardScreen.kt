@@ -8,6 +8,7 @@ import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsHeader
 import app.unscroll.ui.theme.*
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.data.network.NetworkUsageRepository
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.data.local.preferences.MonitoringPreferences
@@ -472,21 +473,5 @@ private fun TopBar(paused: Boolean) {
 
 @Composable
 internal fun BellIcon(color: Color = Ink) {
-    Canvas(Modifier.size(20.dp)) {
-        val width = size.width
-        val height = size.height
-        val strokeWidth = 1.6.dp.toPx()
-        val bell = Path().apply {
-            moveTo(width * 0.2f, height * 0.72f)
-            lineTo(width * 0.3f, height * 0.62f)
-            lineTo(width * 0.3f, height * 0.44f)
-            quadraticTo(width * 0.3f, height * 0.2f, width * 0.5f, height * 0.2f)
-            quadraticTo(width * 0.7f, height * 0.2f, width * 0.7f, height * 0.44f)
-            lineTo(width * 0.7f, height * 0.62f)
-            lineTo(width * 0.8f, height * 0.72f)
-        }
-        drawPath(bell, color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
-        drawLine(color, androidx.compose.ui.geometry.Offset(width * 0.2f, height * 0.72f), androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.72f), strokeWidth, cap = StrokeCap.Round)
-        drawLine(color, androidx.compose.ui.geometry.Offset(width * 0.43f, height * 0.82f), androidx.compose.ui.geometry.Offset(width * 0.57f, height * 0.82f), strokeWidth, cap = StrokeCap.Round)
-    }
+    SettingsGlyph("bell", color, Modifier.size(20.dp))
 }

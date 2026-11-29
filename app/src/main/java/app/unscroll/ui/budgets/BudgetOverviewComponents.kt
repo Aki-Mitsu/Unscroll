@@ -3,9 +3,15 @@ package app.unscroll.ui.budgets
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.dashboard.formatUsage
+import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.Track
+import app.unscroll.ui.theme.Typography
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +107,7 @@ internal fun AggregatedSocialLimitCard(
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("AGGREGATED SOCIAL LIMIT", color = BudgetMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp)
+            Text("AGGREGATED SOCIAL LIMIT", color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp))
             UsageBadge(
                 when {
                     monitoredAppKeys.isEmpty() -> "No apps selected"
@@ -117,7 +123,7 @@ internal fun AggregatedSocialLimitCard(
             Text(
                 if (monitoredAppKeys.isEmpty()) "Enable apps in Settings" else "of $totalCapMb MB allocated",
                 color = BudgetMuted,
-                fontSize = 12.sp,
+                style = SupportingTextStyle,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
         }
@@ -126,7 +132,7 @@ internal fun AggregatedSocialLimitCard(
                 if (monitoredAppKeys.isEmpty()) "Turn on an app to see its mobile usage."
                 else "Mobile data across selected apps",
                 color = BudgetMuted,
-                fontSize = 10.sp,
+                style = SupportingTextStyle,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -135,8 +141,7 @@ internal fun AggregatedSocialLimitCard(
                 Text(
                     if (it >= 0L) "${formatUsage(it)} remaining" else "${formatUsage(-it)} over limit",
                     color = if (it >= 0L) OverviewTeal else OverviewAmber,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
         }
@@ -201,7 +206,7 @@ private fun LegendItem(label: String, share: String, color: Color) {
 @Composable
 private fun UsageBadge(text: String, background: Color, foreground: Color) {
     Surface(color = background, shape = CircleShape) {
-        Text(text, color = foreground, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(text, color = foreground, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
     }
 }
 
@@ -212,16 +217,15 @@ internal fun MindfulConsumptionCard() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-            Text("i", color = OverviewBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(Color.White), contentAlignment = Alignment.Center) {
+            SettingsGlyph("information", OverviewBlue, Modifier.size(18.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Mindful Consumption", color = OverviewBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Mindful Consumption", color = OverviewBlue, style = CardTitleStyle)
             Text(
                 "Today's usage and saved limits are shown here to help you make mindful adjustments.",
                 color = BudgetInk,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
+                style = SupportingTextStyle.copy(lineHeight = 14.sp)
             )
         }
     }
@@ -235,7 +239,10 @@ internal fun EditBudgetsPlaceholder(onClick: () -> Unit) {
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = OverviewBlue, contentColor = Color.White)
     ) {
-        Text("☷   Edit Budgets", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsGlyph("edit", Color.White, Modifier.size(18.dp))
+            Text("Edit Budgets", style = Typography.labelLarge)
+        }
     }
 }
 
@@ -244,8 +251,7 @@ internal fun BudgetsFooter() {
     Text(
         "Budget limits are saved on this device and are informational. Unscroll does not block app access; session-based interventions are not connected to these limits.",
         color = BudgetMuted,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
+        style = SupportingTextStyle.copy(lineHeight = 14.sp),
         textAlign = TextAlign.Start,
         modifier = Modifier.padding(horizontal = 2.dp)
     )

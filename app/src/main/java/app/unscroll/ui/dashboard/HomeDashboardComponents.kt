@@ -2,12 +2,18 @@ package app.unscroll.ui.dashboard
 
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
+import app.unscroll.ui.settings.SettingsAppMark
+import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.OnPrimary
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.PrimaryActionBlue
+import app.unscroll.ui.theme.PrimaryText
 import app.unscroll.ui.theme.Teal
+import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,23 +59,38 @@ internal val HomeAmber = Color(0xFFB45309)
 @Composable
 internal fun HomeHeader(onOpenSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Card).padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().background(Card).padding(
+            horizontal = UnscrollDimensions.HeaderHorizontalPadding,
+            vertical = UnscrollDimensions.HeaderVerticalPadding
+        ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(HomeBlue),
-                contentAlignment = Alignment.Center
-            ) { Text("⌛", color = Color.White, fontSize = 21.sp) }
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        ) {
+            SettingsAppMark(UnscrollDimensions.HeaderBrandMarkSize)
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("UNSCROLL", color = Teal, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
-                Text("Main Dashboard", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "UNSCROLL",
+                    color = Teal,
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                )
+                Text(
+                    "Main Dashboard",
+                    color = PrimaryText,
+                    style = AppBarTitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         Surface(
-            modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onOpenSettings),
-            color = HomeBlue,
+            modifier = Modifier.size(UnscrollDimensions.HeaderActionSize)
+                .clip(CircleShape).clickable(onClick = onOpenSettings),
+            color = PrimaryActionBlue,
             shape = CircleShape
         ) {
             Box(contentAlignment = Alignment.Center) { ProfileSettingsGlyph() }
@@ -79,7 +100,7 @@ internal fun HomeHeader(onOpenSettings: () -> Unit) {
 
 @Composable
 private fun ProfileSettingsGlyph() {
-    Canvas(Modifier.size(20.dp)) {
+    Canvas(Modifier.size(UnscrollDimensions.HeaderIconSize)) {
         val sw = 1.7.dp.toPx()
         drawCircle(Color.White, radius = size.width * 0.16f, center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.32f), style = Stroke(sw))
         drawArc(

@@ -31,25 +31,45 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val SettingsBlue = Color(0xFF2563EB)
-private val SettingsBlueTint = Color(0xFFE8EDFF)
+private val SettingsBlue = PrimaryActionBlue
+private val SettingsBlueTint = PrimaryActionBlueTint
 private val WarningTint = Color(0xFFFFF2E8)
 
 @Composable
 internal fun SettingsHeader(versionLabel: String = "Settings & Preferences") {
     Row(
-        Modifier.fillMaxWidth().background(Card).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(Card).padding(
+            horizontal = UnscrollDimensions.HeaderHorizontalPadding,
+            vertical = UnscrollDimensions.HeaderVerticalPadding
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            SettingsAppMark(36.dp)
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        ) {
+            SettingsAppMark(UnscrollDimensions.HeaderBrandMarkSize)
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("UNSCROLL", color = Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                Text(versionLabel, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    "UNSCROLL",
+                    color = Teal,
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                )
+                Text(
+                    versionLabel,
+                    color = PrimaryText,
+                    style = AppBarTitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             HeaderGlyph("bell")
             HeaderGlyph("profile")
         }
@@ -57,9 +77,10 @@ internal fun SettingsHeader(versionLabel: String = "Settings & Preferences") {
 }
 
 @Composable
-private fun SettingsAppMark(size: androidx.compose.ui.unit.Dp) {
+internal fun SettingsAppMark(size: androidx.compose.ui.unit.Dp = UnscrollDimensions.HeaderBrandMarkSize) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(SettingsBlue),
+        Modifier.size(size).clip(RoundedCornerShape(UnscrollDimensions.HeaderBrandCornerRadius))
+            .background(SettingsBlue),
         contentAlignment = Alignment.Center
     ) {
         SettingsGlyph("brand", Color.White, Modifier.size(size * .58f))
@@ -70,12 +91,12 @@ private fun SettingsAppMark(size: androidx.compose.ui.unit.Dp) {
 private fun HeaderGlyph(type: String) {
     val profile = type == "profile"
     Surface(
-        modifier = Modifier.size(if (profile) 34.dp else 28.dp),
+        modifier = Modifier.size(UnscrollDimensions.HeaderActionSize),
         color = if (profile) SettingsBlue else Color.Transparent,
         shape = CircleShape
     ) {
         Box(contentAlignment = Alignment.Center) {
-            SettingsGlyph(type, if (profile) Color.White else Ink, Modifier.size(17.dp))
+            SettingsGlyph(type, if (profile) Color.White else Ink, Modifier.size(UnscrollDimensions.HeaderIconSize))
         }
     }
 }

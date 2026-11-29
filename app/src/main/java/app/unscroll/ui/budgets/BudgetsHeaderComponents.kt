@@ -1,7 +1,13 @@
 package app.unscroll.ui.budgets
 
 import app.unscroll.ui.dashboard.BellIcon
+import app.unscroll.ui.settings.SettingsAppMark
+import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.PrimaryActionBlue
+import app.unscroll.ui.theme.SmallLabelStyle
+import app.unscroll.ui.theme.Teal
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,38 +35,65 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val HeaderBlue = Color(0xFF2563EB)
+private val HeaderBlue = PrimaryActionBlue
 private val HeaderBlueTint = Color(0xFFE6EBFF)
-private val HeaderTeal = Color(0xFF006B5F)
+private val HeaderTeal = Teal
 
 @Composable
 internal fun BudgetsHeader(onOpenSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Card).padding(horizontal = 16.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().background(Card).padding(
+            horizontal = UnscrollDimensions.HeaderHorizontalPadding,
+            vertical = UnscrollDimensions.HeaderVerticalPadding
+        ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(HeaderBlue),
-                contentAlignment = Alignment.Center
-            ) { Text("⌛", color = Color.White, fontSize = 19.sp) }
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        ) {
+            SettingsAppMark(UnscrollDimensions.HeaderBrandMarkSize)
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("UNSCROLL", color = HeaderTeal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
-                Text("Budgets Overview", color = BudgetInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "UNSCROLL",
+                    color = HeaderTeal,
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                )
+                Text(
+                    "Budgets Overview",
+                    color = BudgetInk,
+                    style = AppBarTitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            HeaderAction("Open notification preferences", onOpenSettings) { BellIcon(BudgetInk) }
-            HeaderAction("Open Settings", onOpenSettings) { ProfileGlyph() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        ) {
+            HeaderAction("Open notification preferences", onOpenSettings, highlighted = false) {
+                BellIcon(BudgetInk)
+            }
+            HeaderAction("Open Settings", onOpenSettings, highlighted = true) {
+                ProfileGlyph(Color.White)
+            }
         }
     }
 }
 
 @Composable
-private fun HeaderAction(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+private fun HeaderAction(
+    label: String,
+    onClick: () -> Unit,
+    highlighted: Boolean,
+    icon: @Composable () -> Unit
+) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(HeaderBlueTint)
+        Modifier.size(UnscrollDimensions.HeaderActionSize).clip(CircleShape)
+            .background(if (highlighted) HeaderBlue else Color.Transparent)
             .clickable(onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
@@ -69,12 +101,12 @@ private fun HeaderAction(label: String, onClick: () -> Unit, icon: @Composable (
 }
 
 @Composable
-private fun ProfileGlyph() {
-    Canvas(Modifier.size(18.dp)) {
+private fun ProfileGlyph(color: Color) {
+    Canvas(Modifier.size(UnscrollDimensions.HeaderIconSize)) {
         val stroke = 1.6.dp.toPx()
-        drawCircle(BudgetInk, size.minDimension * 0.16f, center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.3f), style = Stroke(stroke))
+        drawCircle(color, size.minDimension * 0.16f, center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.3f), style = Stroke(stroke))
         drawArc(
-            BudgetInk, 205f, 130f, false,
+            color, 205f, 130f, false,
             topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.4f),
             size = androidx.compose.ui.geometry.Size(size.width * 0.68f, size.height * 0.5f),
             style = Stroke(stroke, cap = StrokeCap.Round)

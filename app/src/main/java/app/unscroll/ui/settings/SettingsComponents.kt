@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,9 +78,10 @@ internal fun SettingsPermissionRow(
             Text(
                 text = if (granted) "Manage" else actionLabel,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .height(UnscrollDimensions.PrimaryButtonHeight)
+                    .padding(horizontal = 8.dp),
                 color = Teal,
                 style = SupportingTextStyle.copy(fontWeight = FontWeight.Medium)
             )
@@ -105,7 +105,10 @@ internal fun SettingsActionRow(
             Text(title, color = Ink, style = CardTitleStyle)
             Text(description, color = Muted, style = SupportingTextStyle)
         }
-        TextButton(onClick = onAction) { Text(actionLabel, style = SupportingTextStyle) }
+        TextButton(
+        onClick = onAction,
+        modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight)
+    ) { Text(actionLabel, style = SupportingTextStyle) }
     }
 }
 
@@ -150,8 +153,10 @@ internal fun SettingsControl(
 @Composable
 private fun ValueButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp).clip(CircleShape).background(if (enabled) Soft else Track)
-            .border(1.dp, Outline, CircleShape)
+        Modifier.size(UnscrollDimensions.PrimaryButtonHeight)
+            .clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
+            .background(if (enabled) PrimaryActionBlueTint else Track)
+            .border(1.dp, SubtleBorder, RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
             .clickable(
                 enabled = enabled,
                 onClickLabel = if (label == "+") "Increase setting" else "Decrease setting",
@@ -159,7 +164,7 @@ private fun ValueButton(label: String, enabled: Boolean, onClick: () -> Unit) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (enabled) Ink else Muted, fontSize = 18.sp)
+        Text(label, color = if (enabled) PrimaryActionBlue else Muted, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     }
 }
 

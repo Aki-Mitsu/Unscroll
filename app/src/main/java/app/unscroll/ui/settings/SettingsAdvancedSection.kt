@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -103,8 +104,8 @@ private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
                 }
                 Button(
                     onClick = { onTest(stage) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFE8EDFF),
                         contentColor = Color(0xFF2454C6)

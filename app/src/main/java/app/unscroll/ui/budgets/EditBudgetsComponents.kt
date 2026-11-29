@@ -2,7 +2,10 @@ package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsGlyph
+import app.unscroll.ui.theme.PrimaryActionBlue
+import app.unscroll.ui.theme.PrimaryActionBlueTint
 import app.unscroll.ui.theme.SubtleBorder
+import app.unscroll.ui.theme.Track
 import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,13 +43,13 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 private val EditScreenCanvas = Color(0xFFF9F7FF)
-private val EditBlue = Color(0xFF064BCB)
-private val EditBlueTint = Color(0xFFE7EAFE)
+private val EditBlue = PrimaryActionBlue
+private val EditBlueTint = PrimaryActionBlueTint
 private val EditCard = Color.White
 private val EditMuted = Color(0xFF535B70)
 private val EditMint = Color(0xFF67E5D7)
 private val EditAmber = Color(0xFFFFB84D)
-private val EditTrack = Color(0xFFE9EBFF)
+private val EditTrack = Track
 
 @Composable
 internal fun EditBudgetsHeader(onBack: () -> Unit, onProfile: () -> Unit) {
@@ -244,12 +247,12 @@ internal fun AppAllocationCard(
 @Composable
 private fun StepControl(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.size(UnscrollDimensions.PrimaryButtonHeight).clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
             .background(if (enabled) EditBlueTint else EditTrack)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = if (label == "+") "Increase allocation" else "Decrease allocation" },
         contentAlignment = Alignment.Center
-    ) { Text(label, color = EditBlue, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(label, color = if (enabled) EditBlue else EditMuted, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable
@@ -258,8 +261,8 @@ internal fun SaveAndCancelActions(canSave: Boolean, onSave: () -> Unit, onCancel
         Button(
             onClick = onSave,
             enabled = canSave,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(11.dp),
+            modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+            shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
             colors = ButtonDefaults.buttonColors(containerColor = EditBlue, contentColor = Color.White)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -268,7 +271,7 @@ internal fun SaveAndCancelActions(canSave: Boolean, onSave: () -> Unit, onCancel
             }
         }
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(EditBlueTint)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius)).background(EditBlueTint)
                 .clickable(onClick = onCancel).padding(vertical = 17.dp),
             contentAlignment = Alignment.Center
         ) { Text("Cancel", color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.Medium) }

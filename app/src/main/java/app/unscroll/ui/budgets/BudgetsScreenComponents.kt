@@ -143,7 +143,7 @@ internal fun AppBudgetCard(
 internal fun RefreshUsageAction(refreshing: Boolean, onClick: () -> Unit) {
     val actionColor = if (refreshing) BudgetMuted else BudgetBlue
     Row(
-        Modifier.clip(CircleShape)
+        Modifier.height(UnscrollDimensions.PrimaryButtonHeight).clip(CircleShape)
             .background(BudgetBlueTint)
             .border(1.dp, Outline.copy(alpha = 0.5f), CircleShape)
             .clickable(
@@ -180,7 +180,10 @@ internal fun UsageUnavailableCard(message: String, onOpenSettings: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(message, color = BudgetInk, style = SupportingTextStyle.copy(lineHeight = 15.sp), modifier = Modifier.weight(1f))
-        TextButton(onClick = onOpenSettings) { Text("Settings", color = BudgetBlue, fontWeight = FontWeight.SemiBold) }
+        TextButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight)
+        ) { Text("Settings", color = BudgetBlue, fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -196,7 +199,19 @@ internal fun StudyZonePreferenceCard(enabled: Boolean, onToggle: () -> Unit) {
             Text("Study Zone preference", color = BudgetInk, style = CardTitleStyle)
             Text("Existing optional Wi-Fi setting; separate from mobile totals.", color = BudgetMuted, style = SupportingTextStyle)
         }
-        Switch(checked = enabled, onCheckedChange = { onToggle() })
+        Switch(
+            checked = enabled,
+            onCheckedChange = { onToggle() },
+            modifier = Modifier.size(width = 42.dp, height = 30.dp),
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = app.unscroll.ui.theme.PrimaryActionBlue,
+                checkedBorderColor = app.unscroll.ui.theme.PrimaryActionBlue,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFD4D9E5),
+                uncheckedBorderColor = Color(0xFF9AA4B2)
+            )
+        )
     }
 }
 

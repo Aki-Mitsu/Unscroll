@@ -258,7 +258,8 @@ private fun BreatherCard(onTakeBreak: () -> Unit) {
         }
         Button(
             onClick = onTakeBreak,
-            shape = RoundedCornerShape(9.dp),
+            modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
+            shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 9.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HomeBlue, contentColor = OnPrimary)
         ) { Text("Start", style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)) }

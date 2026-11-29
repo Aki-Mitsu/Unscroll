@@ -164,7 +164,8 @@ internal fun MonitoringStatusCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(
                     onClick = onToggle,
-                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
+                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (monitoring) SettingsBlueTint else SettingsBlue,
                         contentColor = if (monitoring) SettingsBlue else Color.White
@@ -248,17 +249,17 @@ internal fun SettingsPermissionRow(
         }
         Button(
             onClick = onManage,
-            shape = RoundedCornerShape(7.dp),
+            shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (warning && !granted) Color(0xFFF59E0B) else SettingsBlueTint,
                 contentColor = if (warning && !granted) Color.White else SettingsBlue
             ),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-            modifier = Modifier.width(108.dp)
+            modifier = Modifier.width(108.dp).height(UnscrollDimensions.PrimaryButtonHeight)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(actionLabel, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SettingsGlyph("external", if (warning && !granted) Color.White else SettingsBlue, Modifier.size(10.dp))
+                Text(actionLabel, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SettingsGlyph("external", if (warning && !granted) Color.White else SettingsBlue, Modifier.size(12.dp))
             }
         }
     }

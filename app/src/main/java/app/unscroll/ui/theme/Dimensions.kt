@@ -26,6 +26,7 @@ object UnscrollDimensions {
     val IconContainerCornerRadius = 12.dp
     val PrimaryButtonHeight = 48.dp
     val SecondaryButtonHeight = 44.dp
+    val ControlCornerRadius = 12.dp
 
     val StandardCardShape = RoundedCornerShape(StandardCardCornerRadius)
     val SummaryCardShape = RoundedCornerShape(SummaryCardCornerRadius)

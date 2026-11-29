@@ -161,8 +161,9 @@ internal fun TestNotificationCard() {
                             scheduleAndRefresh()
                         }
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.White),
+                    modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
+                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryActionBlue, contentColor = Color.White),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 4.dp)
                 ) { Text("Remind in 1 min", fontSize = 10.sp) }
                 if (reminderAt > System.currentTimeMillis()) {
@@ -172,8 +173,9 @@ internal fun TestNotificationCard() {
                             reminderFeedback = "Test reminder canceled."
                             refreshReminder()
                         },
+                        modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text("Cancel", color = Teal, fontSize = 10.sp) }
+                    ) { Text("Cancel", color = PrimaryActionBlue, fontSize = 10.sp) }
                 }
             }
         }

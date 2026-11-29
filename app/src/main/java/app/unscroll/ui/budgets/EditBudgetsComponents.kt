@@ -1,7 +1,6 @@
 package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
-import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.PrimaryActionBlue
 import app.unscroll.ui.theme.PrimaryActionBlueTint
 import app.unscroll.ui.theme.SubtleBorder
@@ -52,11 +51,10 @@ private val EditAmber = Color(0xFFFFB84D)
 private val EditTrack = Track
 
 @Composable
-internal fun EditBudgetsHeader(onBack: () -> Unit, onProfile: () -> Unit) {
+internal fun EditBudgetsHeader(onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(EditScreenCanvas).padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
@@ -67,12 +65,6 @@ internal fun EditBudgetsHeader(onBack: () -> Unit, onProfile: () -> Unit) {
             ) { EditBackGlyph() }
             Text("Edit Budgets", color = BudgetInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(EditBlue)
-                .clickable(onClickLabel = "Open Settings", onClick = onProfile)
-                .semantics { contentDescription = "Open Settings" },
-            contentAlignment = Alignment.Center
-        ) { SettingsGlyph("profile", Color.White, Modifier.size(19.dp)) }
     }
 }
 

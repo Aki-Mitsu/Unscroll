@@ -1,8 +1,6 @@
 package app.unscroll.ui.budgets
 
-import app.unscroll.ui.dashboard.BellIcon
 import app.unscroll.ui.settings.SettingsAppMark
-import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
 import app.unscroll.ui.theme.PrimaryActionBlue
@@ -10,7 +8,6 @@ import app.unscroll.ui.theme.SmallLabelStyle
 import app.unscroll.ui.theme.Teal
 import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,17 +33,16 @@ private val HeaderBlueTint = Color(0xFFE6EBFF)
 private val HeaderTeal = Teal
 
 @Composable
-internal fun BudgetsHeader(onOpenSettings: () -> Unit) {
+internal fun BudgetsHeader() {
     Row(
         Modifier.fillMaxWidth().background(Card).padding(
             horizontal = UnscrollDimensions.HeaderHorizontalPadding,
             vertical = UnscrollDimensions.HeaderVerticalPadding
         ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
         ) {
@@ -68,34 +62,7 @@ internal fun BudgetsHeader(onOpenSettings: () -> Unit) {
                 )
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
-        ) {
-            HeaderAction("Open notification preferences", onOpenSettings, highlighted = false) {
-                BellIcon(BudgetInk)
-            }
-            HeaderAction("Open Settings", onOpenSettings, highlighted = true) {
-                SettingsGlyph("profile", Color.White, Modifier.size(UnscrollDimensions.HeaderIconSize))
-            }
-        }
     }
-}
-
-@Composable
-private fun HeaderAction(
-    label: String,
-    onClick: () -> Unit,
-    highlighted: Boolean,
-    icon: @Composable () -> Unit
-) {
-    Box(
-        Modifier.size(UnscrollDimensions.HeaderActionSize).clip(CircleShape)
-            .background(if (highlighted) HeaderBlue else Color.Transparent)
-            .clickable(onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) { icon() }
 }
 
 

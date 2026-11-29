@@ -27,8 +27,7 @@ internal fun EditBudgetsScreen(
     config: BudgetConfig,
     monitoringEnabled: Boolean,
     onSave: (BudgetConfig) -> Unit,
-    onCancel: () -> Unit,
-    onOpenSettings: () -> Unit
+    onCancel: () -> Unit
 ) {
     var draft by remember(config) { mutableStateOf(config) }
     BackHandler(onBack = onCancel)
@@ -44,7 +43,7 @@ internal fun EditBudgetsScreen(
     } && combinedMb == allocations.sumOf { it.third }
 
     Column(modifier.fillMaxSize().background(EditCanvas)) {
-        EditBudgetsHeader(onBack = onCancel, onProfile = onOpenSettings)
+        EditBudgetsHeader(onBack = onCancel)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),

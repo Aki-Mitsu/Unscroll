@@ -8,7 +8,6 @@ import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsHeader
 import app.unscroll.ui.theme.*
-import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.data.network.NetworkUsageRepository
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.data.local.preferences.MonitoringPreferences
@@ -291,7 +290,7 @@ internal fun Dashboard() {
         ) {
             if (activeIntervention == null) {
                 when (selectedNav) {
-                    0 -> HomeHeader(onOpenSettings = { selectedNav = 2 })
+                    0 -> HomeHeader()
                     1 -> Unit // BudgetsScreen renders its own reference-specific header.
                     else -> SettingsHeader()
                 }
@@ -349,11 +348,7 @@ internal fun Dashboard() {
                             BudgetPreferences.save(context, updated)
                             showEditBudgets = false
                         },
-                        onCancel = { showEditBudgets = false },
-                        onOpenSettings = {
-                            showEditBudgets = false
-                            selectedNav = 2
-                        }
+                        onCancel = { showEditBudgets = false }
                     )
                 } else {
                     BudgetsScreen(
@@ -469,9 +464,4 @@ private fun TopBar(paused: Boolean) {
 
         }
     }
-}
-
-@Composable
-internal fun BellIcon(color: Color = Ink) {
-    SettingsGlyph("bell", color, Modifier.size(20.dp))
 }

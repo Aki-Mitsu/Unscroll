@@ -52,7 +52,7 @@ internal fun BudgetsScreen(
     val activeApps = editableApps.filter { it.key in monitoredAppKeys }
 
     Column(modifier.fillMaxWidth()) {
-        BudgetsHeader(onOpenSettings)
+        BudgetsHeader()
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),

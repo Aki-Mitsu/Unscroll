@@ -3,7 +3,6 @@ package app.unscroll.ui.dashboard
 import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsAppMark
-import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
 import app.unscroll.ui.theme.CardSurface
@@ -13,7 +12,6 @@ import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.OnPrimary
 import app.unscroll.ui.theme.Outline
 import app.unscroll.ui.theme.SubtleBorder
-import app.unscroll.ui.theme.PrimaryActionBlue
 import app.unscroll.ui.theme.PrimaryText
 import app.unscroll.ui.theme.Teal
 import app.unscroll.ui.theme.SectionHeadingStyle
@@ -63,17 +61,16 @@ internal val HomeAmberTint = Color(0xFFFFEEDB)
 internal val HomeAmber = Color(0xFFB45309)
 
 @Composable
-internal fun HomeHeader(onOpenSettings: () -> Unit) {
+internal fun HomeHeader() {
     Row(
         Modifier.fillMaxWidth().background(Card).padding(
             horizontal = UnscrollDimensions.HeaderHorizontalPadding,
             vertical = UnscrollDimensions.HeaderVerticalPadding
         ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
         ) {
@@ -91,16 +88,6 @@ internal fun HomeHeader(onOpenSettings: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-        Surface(
-            modifier = Modifier.size(UnscrollDimensions.HeaderActionSize)
-                .clip(CircleShape).clickable(onClick = onOpenSettings),
-            color = PrimaryActionBlue,
-            shape = CircleShape
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                SettingsGlyph("profile", Color.White, Modifier.size(UnscrollDimensions.HeaderIconSize))
             }
         }
     }

@@ -42,11 +42,10 @@ internal fun SettingsHeader(versionLabel: String = "Settings & Preferences") {
             horizontal = UnscrollDimensions.HeaderHorizontalPadding,
             vertical = UnscrollDimensions.HeaderVerticalPadding
         ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing)
         ) {
@@ -66,13 +65,6 @@ internal fun SettingsHeader(versionLabel: String = "Settings & Preferences") {
                 )
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(UnscrollDimensions.HeaderContentSpacing),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HeaderGlyph("bell")
-            HeaderGlyph("profile")
-        }
     }
 }
 
@@ -84,20 +76,6 @@ internal fun SettingsAppMark(size: androidx.compose.ui.unit.Dp = UnscrollDimensi
         contentAlignment = Alignment.Center
     ) {
         SettingsGlyph("brand", Color.White, Modifier.size(size * .58f))
-    }
-}
-
-@Composable
-private fun HeaderGlyph(type: String) {
-    val profile = type == "profile"
-    Surface(
-        modifier = Modifier.size(UnscrollDimensions.HeaderActionSize),
-        color = if (profile) SettingsBlue else Color.Transparent,
-        shape = CircleShape
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            SettingsGlyph(type, if (profile) Color.White else Ink, Modifier.size(UnscrollDimensions.HeaderIconSize))
-        }
     }
 }
 

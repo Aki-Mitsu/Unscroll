@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
+import app.unscroll.data.local.preferences.MonitoredPackageClassification
 import java.util.Calendar
 
 internal data class MonitoredAppUsage(
@@ -73,19 +74,20 @@ internal data class UsageSnapshot(
 }
 
 internal object NetworkUsageRepository {
-    private data class Target(val name: String, val packageNames: List<String>)
+    private data class Target(val name: String, val key: String) {
+        val packageNames: List<String> get() = MonitoredAppsPreferences.packageNamesFor(key)
+    }
 
-    // Package visibility is limited to these known official and Lite variants.
+    // Package identity is shared with foreground classification to prevent list drift.
     private val targets = listOf(
-        Target("TikTok", listOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill")),
-        Target("Instagram", listOf("com.instagram.android", "com.instagram.lite")),
-        Target("Facebook", listOf("com.facebook.katana", "com.facebook.lite"))
+        Target("TikTok", MonitoredAppsPreferences.TIKTOK),
+        Target("Instagram", MonitoredAppsPreferences.INSTAGRAM),
+        Target("Facebook", MonitoredAppsPreferences.FACEBOOK)
     )
 
     fun isMonitoredPackage(context: Context, packageName: String): Boolean =
-        targets.firstOrNull { target -> packageName in target.packageNames }
-            ?.let { target -> MonitoredAppsPreferences.isEnabled(context, target.preferenceKey()) }
-            ?: false
+        MonitoredAppsPreferences.classifyPackage(context, packageName) ==
+            MonitoredPackageClassification.SUPPORTED_AND_ENABLED
 
     fun hasUsageAccess(context: Context): Boolean = runCatching {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
@@ -111,7 +113,7 @@ internal object NetworkUsageRepository {
         val elapsedEnd = SystemClock.elapsedRealtime()
 
         val apps = targets
-            .filter { MonitoredAppsPreferences.isEnabled(context, it.preferenceKey()) }
+            .filter { MonitoredAppsPreferences.isEnabled(context, it.key) }
             .map { target ->
             val packages = target.packageNames.mapNotNull { packageName ->
                 findUid(context, packageName)?.let { packageName to it }
@@ -138,13 +140,6 @@ internal object NetworkUsageRepository {
             sampledAtElapsedRealtimeMillis = elapsedEnd,
             localDayStartMillis = start
         )
-    }
-
-    private fun Target.preferenceKey(): String = when (name) {
-        "TikTok" -> MonitoredAppsPreferences.TIKTOK
-        "Instagram" -> MonitoredAppsPreferences.INSTAGRAM
-        "Facebook" -> MonitoredAppsPreferences.FACEBOOK
-        else -> ""
     }
 
     private fun findUid(context: Context, packageName: String): Int? = try {

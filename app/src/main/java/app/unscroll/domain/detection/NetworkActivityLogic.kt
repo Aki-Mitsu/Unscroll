@@ -18,7 +18,8 @@ internal object NetworkActivityLogic {
         wallNowMillis: Long,
         elapsedNowMillis: Long,
         config: DetectionConfig,
-        enabledStages: Set<String>
+        enabledStages: Set<String>,
+        diagnostic: ((String) -> Unit)? = null
     ): NetworkActivityUpdate {
         val idleGapMillis = config.idleGapMinutes.coerceAtLeast(1) * 60_000L
         val sampleIntervalMillis = config.samplingIntervalSeconds.coerceAtLeast(1) * 1_000L
@@ -30,6 +31,10 @@ internal object NetworkActivityLogic {
                 age in 0..idleGapMillis
             val baselineState = if (snapshot == null) NetworkSessionState()
                 else NetworkActivityRateCalculator.stateWithFreshBaselines(snapshot)
+            diagnostic?.invoke(
+                "classification=UNKNOWN reason=initial_session_state_migration " +
+                    "foregroundTracked=${foregroundPackage != null} preserveLegacyStages=$preserveLegacyMask"
+            )
             val migrated = baselineState.copy(
                 lastForegroundPackage = foregroundPackage,
                 migrationPending = false,
@@ -46,12 +51,19 @@ internal object NetworkActivityLogic {
             elapsedNowMillis < state.lastSnapshotElapsedMillis ||
             elapsedNowMillis < state.lastConfirmedElapsedMillis
         ) {
+            diagnostic?.invoke(
+                "session reset reason=monotonic_clock_reset elapsedNowMs=$elapsedNowMillis"
+            )
             state = NetworkSessionState()
         }
 
         if (state.lastConfirmedElapsedMillis > 0L &&
             elapsedNowMillis - state.lastConfirmedElapsedMillis > idleGapMillis
         ) {
+            diagnostic?.invoke(
+                "session expired reason=idle_gap elapsedSinceConfirmedMs=" +
+                    "${elapsedNowMillis - state.lastConfirmedElapsedMillis}"
+            )
             state = clearSession(state)
         }
         if (state.migrationMaskUntilElapsedMillis > 0L &&
@@ -62,10 +74,15 @@ internal object NetworkActivityLogic {
         }
         val pending = state.pendingWindow
         if (pending != null && elapsedNowMillis - pending.endElapsedMillis > idleGapMillis) {
+            diagnostic?.invoke(
+                "confirmation=cleared reason=pending_window_exceeded_idle_gap " +
+                    "pendingEndElapsedMs=${pending.endElapsedMillis}"
+            )
             state = state.copy(pendingWindow = null, activeRunConfirmed = false)
         }
 
         if (snapshot == null) {
+            diagnostic?.invoke("classification=UNKNOWN reason=network_snapshot_unavailable")
             state = state.copy(
                 pendingWindow = null,
                 activeRunConfirmed = false,
@@ -76,6 +93,10 @@ internal object NetworkActivityLogic {
 
         val sampleElapsed = snapshot.elapsedRealtimeMillis
         if (sampleElapsed <= 0L || sampleElapsed <= state.lastSnapshotElapsedMillis) {
+            diagnostic?.invoke(
+                "classification=UNKNOWN reason=invalid_or_duplicate_snapshot " +
+                    "sampleElapsedMs=$sampleElapsed priorElapsedMs=${state.lastSnapshotElapsedMillis}"
+            )
             state = state.copy(
                 pendingWindow = null,
                 activeRunConfirmed = false,
@@ -120,10 +141,23 @@ internal object NetworkActivityLogic {
                 app = activeApp,
                 baseline = priorBaselines[activeApp.key],
                 snapshot = snapshot,
-                maxFreshWindowMillis = maxFreshWindowMillis
+                maxFreshWindowMillis = maxFreshWindowMillis,
+                diagnostic = diagnostic
             )
             classification = result.first
             activeWindow = result.second
+        } else {
+            val reasons = buildList {
+                if (!samplingCompatibleWithIdleGap) add("sampling_interval_not_shorter_than_idle_gap")
+                if (snapshotTooOld) add("snapshot_stale")
+                if (dayChanged) add("local_day_changed")
+                if (!stableForeground) add("foreground_not_stable_across_window")
+                if (activeApp == null) add("no_matching_installed_monitored_app")
+            }.joinToString()
+            diagnostic?.invoke(
+                "classification=UNKNOWN reason=$reasons foregroundMatched=${activeApp != null} " +
+                    "stableForeground=$stableForeground snapshotTooOld=$snapshotTooOld"
+            )
         }
 
         state = state.copy(
@@ -135,6 +169,9 @@ internal object NetworkActivityLogic {
         )
 
         if (classification != NetworkActivityClassification.ACTIVE || activeWindow == null) {
+            diagnostic?.invoke(
+                "confirmation=cleared classification=$classification reason=window_not_active_or_valid"
+            )
             state = state.copy(pendingWindow = null, activeRunConfirmed = false)
             return updateFor(state, classification, elapsedNowMillis, idleGapMillis)
         }
@@ -144,6 +181,10 @@ internal object NetworkActivityLogic {
                 pendingWindow.endElapsedMillis == activeWindow.startElapsedMillis
         }
         if (contiguousPriorWindow == null) {
+            diagnostic?.invoke(
+                "confirmation=pending app=${activeWindow.appKey} " +
+                    "windowMs=${activeWindow.durationMillis} reason=awaiting_second_contiguous_active_window"
+            )
             state = state.copy(pendingWindow = activeWindow, activeRunConfirmed = false)
             return updateFor(state, NetworkActivityClassification.ACTIVE, elapsedNowMillis, idleGapMillis)
         }
@@ -153,6 +194,10 @@ internal object NetworkActivityLogic {
         } else {
             saturatingAdd(contiguousPriorWindow.durationMillis, activeWindow.durationMillis)
         }
+        diagnostic?.invoke(
+            "confirmation=confirmed app=${activeWindow.appKey} " +
+                "creditedMillis=$creditedMillis previousConfirmedMillis=${state.confirmedActiveMillis}"
+        )
         var mask = state.firedStagesMask
         val preserveMigratedMask = state.migrationMaskUntilElapsedMillis > 0L &&
             elapsedNowMillis <= state.migrationMaskUntilElapsedMillis
@@ -187,6 +232,11 @@ internal object NetworkActivityLogic {
             pendingWindow = activeWindow,
             activeRunConfirmed = true,
             migrationMaskUntilElapsedMillis = 0L
+        )
+        diagnostic?.invoke(
+            "session state classification=ACTIVE sessionActive=${elapsedNowMillis >= activeWindow.endElapsedMillis && elapsedNowMillis - activeWindow.endElapsedMillis <= idleGapMillis} " +
+                "confirmedActiveMillis=$activeMillis sessionMinutes=${minutes(activeMillis)} " +
+                "pendingWindow=true activeRunConfirmed=true"
         )
         return NetworkActivityUpdate(
             state = state,

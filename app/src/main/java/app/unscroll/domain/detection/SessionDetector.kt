@@ -169,7 +169,8 @@ internal object SessionDetector {
         wallNowMillis: Long,
         elapsedNowMillis: Long,
         config: DetectionConfig,
-        enabledStages: Set<String> = stages
+        enabledStages: Set<String> = stages,
+        diagnostic: ((String) -> Unit)? = null
     ): DetectionUpdate {
         val result = NetworkActivityLogic.evaluate(
             previous = previous,
@@ -179,7 +180,8 @@ internal object SessionDetector {
             wallNowMillis = wallNowMillis,
             elapsedNowMillis = elapsedNowMillis,
             config = config,
-            enabledStages = enabledStages
+            enabledStages = enabledStages,
+            diagnostic = diagnostic
         )
         return DetectionUpdate(
             state = result.state,

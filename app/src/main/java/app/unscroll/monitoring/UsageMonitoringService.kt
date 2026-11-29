@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.unscroll.R
 import app.unscroll.alerts.BudgetAlertNotifier
@@ -25,12 +26,15 @@ import app.unscroll.domain.detection.NetworkActivityClassification
 import app.unscroll.domain.detection.NetworkActivityCounters
 import app.unscroll.domain.detection.NetworkActivityLogic
 import app.unscroll.domain.detection.NetworkActivitySnapshot
+import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.domain.detection.SessionDetector
 
 class UsageMonitoringService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
-    private val sampleRunnable = Runnable { sampleAndSchedule() }
+    private var sampleCycleId = 0L
+    private var lastKnownSamplingIntervalSeconds = DetectionConfig.DEFAULT_SAMPLING_INTERVAL_SECONDS
+    private val sampleRunnable = Runnable { runSampleCycle() }
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +45,10 @@ class UsageMonitoringService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.d(
+            SessionDiagnostics.TAG,
+            "service onStartCommand startId=$startId action=${intent?.action ?: "none"}"
+        )
         if (intent?.action == ACTION_STOP) {
             stopMonitoring()
             return START_NOT_STICKY
@@ -57,8 +65,11 @@ class UsageMonitoringService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             MonitoringPreferences.setRunning(this, true)
+            MonitoringPreferences.setStatus(this, "Monitoring is active. Checking app network usage…")
+            notifyMonitoringStateChanged()
             handler?.removeCallbacks(sampleRunnable)
-            handler?.post(sampleRunnable)
+            val initialPostAccepted = handler?.post(sampleRunnable) ?: false
+            logSchedulerState("initial post", cycleId = 0L, delayMillis = 0L, accepted = initialPostAccepted)
         } catch (_: Exception) {
             MonitoringPreferences.setRunning(this, false)
             MonitoringPreferences.setStatus(
@@ -66,26 +77,119 @@ class UsageMonitoringService : Service() {
                 "Monitoring couldn't start. Check Usage Access, notifications, and this phone's background settings."
             )
             sendBroadcast(Intent(ACTION_SAMPLE_UPDATED).setPackage(packageName))
+            notifyMonitoringStateChanged()
             stopSelf()
             return START_NOT_STICKY
         }
         return START_STICKY
     }
 
-    private fun sampleAndSchedule() {
-        val config = SettingsPreferences.load(this)
+    private fun runSampleCycle() {
+        val cycleId = ++sampleCycleId
+        val cycleStartedAt = SystemClock.elapsedRealtime()
+        var nextDelayMillis = resolveSamplingDelayMillis(
+            configuredIntervalSeconds = null,
+            fallbackIntervalSeconds = lastKnownSamplingIntervalSeconds
+        )
+        Log.d(
+            SessionDiagnostics.TAG,
+            "sampleRunnable ENTER cycleId=$cycleId elapsedRealtimeMs=$cycleStartedAt " +
+                "threadAlive=${worker?.isAlive == true} " +
+                "looperThreadAlive=${handler?.looper?.thread?.isAlive == true}"
+        )
+        try {
+            nextDelayMillis = sampleAndSchedule(cycleId)
+            Log.d(
+                SessionDiagnostics.TAG,
+                "sampleAndSchedule RETURN cycleId=$cycleId " +
+                    "elapsedRealtimeMs=${SystemClock.elapsedRealtime()} " +
+                    "durationMs=${SystemClock.elapsedRealtime() - cycleStartedAt}"
+            )
+        } catch (error: Exception) {
+            Log.e(
+                SessionDiagnostics.TAG,
+                "Sampling cycle failed; retrying in ${nextDelayMillis}ms " +
+                    "cycleId=$cycleId elapsedRealtimeMs=${SystemClock.elapsedRealtime()}",
+                error
+            )
+            runCatching {
+                MonitoringPreferences.setStatus(this, "A monitoring reading failed. The service will retry.")
+            }
+        } finally {
+            val accepted = handler?.postDelayed(sampleRunnable, nextDelayMillis) ?: false
+            logSchedulerState("next post", cycleId, nextDelayMillis, accepted)
+            runCatching { sendBroadcast(Intent(ACTION_SAMPLE_UPDATED).setPackage(packageName)) }
+            Log.d(
+                SessionDiagnostics.TAG,
+                "sampleRunnable EXIT cycleId=$cycleId " +
+                    "elapsedRealtimeMs=${SystemClock.elapsedRealtime()}"
+            )
+        }
+    }
+
+    private fun sampleAndSchedule(cycleId: Long): Long {
+        Log.d(
+            SessionDiagnostics.TAG,
+            "sampleAndSchedule START cycleId=$cycleId " +
+                "elapsedRealtimeMs=${SystemClock.elapsedRealtime()}"
+        )
+        Log.d(
+            SessionDiagnostics.TAG,
+            "cycleId=$cycleId SettingsPreferences.load START " +
+                "elapsedRealtimeMs=${SystemClock.elapsedRealtime()}"
+        )
+        val configResult = runCatching { SettingsPreferences.load(this) }
+        Log.d(
+            SessionDiagnostics.TAG,
+            "cycleId=$cycleId SettingsPreferences.load RETURN success=${configResult.isSuccess}"
+        )
+        configResult.exceptionOrNull()?.let { error ->
+            Log.e(SessionDiagnostics.TAG, "cycleId=$cycleId SettingsPreferences.load FAILED", error)
+        }
+        val config = configResult.getOrThrow()
+        val intervalMillis = resolveSamplingDelayMillis(
+            configuredIntervalSeconds = config.samplingIntervalSeconds,
+            fallbackIntervalSeconds = lastKnownSamplingIntervalSeconds
+        )
+        lastKnownSamplingIntervalSeconds = (intervalMillis / 1_000L).toInt()
+        Log.d(
+            SessionDiagnostics.TAG,
+            "cycleId=$cycleId samplingIntervalSeconds=${config.samplingIntervalSeconds} " +
+                "idleGapMinutes=${config.idleGapMinutes}"
+        )
 
         try {
             // This single daily snapshot feeds both session detection and budget alerts.
-            val networkSnapshot = runCatching {
+            Log.d(SessionDiagnostics.TAG, "before NetworkUsageRepository.queryToday")
+            val networkResult = runCatching {
                 NetworkUsageRepository.queryToday(this)
-            }.getOrNull()
+            }
+            Log.d(
+                SessionDiagnostics.TAG,
+                "after NetworkUsageRepository.queryToday success=${networkResult.isSuccess}"
+            )
+            networkResult.exceptionOrNull()?.let { error ->
+                Log.e(SessionDiagnostics.TAG, "NetworkUsageRepository.queryToday failed", error)
+            }
+            val networkSnapshot = networkResult.getOrNull()
+            SessionDiagnostics.logNetworkSnapshot(
+                this,
+                networkSnapshot,
+                networkResult.exceptionOrNull()
+            )
             val now = System.currentTimeMillis()
             val elapsedNow = SystemClock.elapsedRealtime()
             val foregroundSample = ForegroundAppRepository.sample(this, now)
-            val foregroundPackage = foregroundSample
-                ?.takeIf { it.trackedAppInForeground }
-                ?.packageName
+            if (!foregroundSample.available) {
+                Log.w(
+                    SessionDiagnostics.TAG,
+                    "cycleId=$cycleId foreground result unavailable " +
+                        "reason=${foregroundSample.unavailableReason ?: "unknown"}"
+                )
+            }
+            val foregroundPackage = foregroundSample.packageName
+                .takeIf { foregroundSample.trackedAppInForeground }
+            SessionDiagnostics.logForeground(this, foregroundSample, now)
             val activitySnapshot = networkSnapshot?.let { snapshot ->
                 NetworkActivitySnapshot(
                     wallTimeMillis = snapshot.sampledAtMillis,
@@ -110,22 +214,43 @@ class UsageMonitoringService : Service() {
             val enabledStages = AlertPreferences.stages()
                 .filter { AlertPreferences.enabled(this, it) }
                 .toSet()
+            val previousSessionState = SessionDetector.loadState(this)
+            SessionDiagnostics.log(
+                this,
+                "confirmation before pending=${previousSessionState.pendingWindow != null} " +
+                    "activeRunConfirmed=${previousSessionState.activeRunConfirmed} " +
+                    "confirmedActiveMillis=${previousSessionState.confirmedActiveMillis}"
+            )
             val update = SessionDetector.evaluate(
-                previous = SessionDetector.loadState(this),
+                previous = previousSessionState,
                 foregroundPackage = foregroundPackage,
-                foregroundSinceWallMillis = foregroundSample?.foregroundSinceMillis ?: 0L,
+                foregroundSinceWallMillis = foregroundSample.foregroundSinceMillis,
                 snapshot = activitySnapshot,
                 wallNowMillis = now,
                 elapsedNowMillis = elapsedNow,
                 config = config,
-                enabledStages = enabledStages
+                enabledStages = enabledStages,
+                diagnostic = { message -> SessionDiagnostics.log(this, message) }
             )
             SessionDetector.saveState(this, update.state)
+            SessionDiagnostics.log(
+                this,
+                "detector result classification=${update.classification} sessionActive=${update.active} " +
+                    "sessionMinutes=${update.sessionMinutes} " +
+                    "confirmedActiveMillis=${update.state.confirmedActiveMillis} " +
+                    "pendingWindow=${update.state.pendingWindow != null} " +
+                    "activeRunConfirmed=${update.state.activeRunConfirmed}"
+            )
+            SessionDiagnostics.log(
+                this,
+                "MonitoringPreferences.updateSession(sessionMinutes=${update.sessionMinutes}, " +
+                    "sessionActive=${update.active}, sampledAtWallMs=$now)"
+            )
             MonitoringPreferences.updateSession(this, update.sessionMinutes, update.active, now)
 
             val remindersCanPost = SessionAlertNotifier.canPostNotifications(this)
             val monitoringStatus = when {
-                foregroundSample == null ->
+                !foregroundSample.available ->
                     "Usage Access readings are unavailable. Check Usage Access in Settings."
                 enabledStages.isNotEmpty() && !remindersCanPost ->
                     "Session interventions are ready, but notifications are blocked. Check permission and channel settings."
@@ -160,7 +285,8 @@ class UsageMonitoringService : Service() {
                             "A reminder could not be posted. Check notification permission and channel settings."
                         )
                     }
-                }.onFailure {
+                }.onFailure { error ->
+                    Log.e(SessionDiagnostics.TAG, "cycleId=$cycleId session reminder failed", error)
                     MonitoringPreferences.setStatus(
                         this,
                         "A reminder could not be posted. Check notification permission and channel settings."
@@ -168,13 +294,24 @@ class UsageMonitoringService : Service() {
                 }
             }
 
-            val budgetConfig = runCatching { BudgetPreferences.load(this) }.getOrNull()
+            val budgetConfigResult = runCatching { BudgetPreferences.load(this) }
+            budgetConfigResult.exceptionOrNull()?.let { error ->
+                Log.e(SessionDiagnostics.TAG, "cycleId=$cycleId BudgetPreferences.load failed", error)
+            }
+            val budgetConfig = budgetConfigResult.getOrNull()
             if (networkSnapshot != null && budgetConfig != null) {
                 runCatching {
                     BudgetAlertNotifier.evaluate(this, networkSnapshot, budgetConfig)
+                }.onFailure { error ->
+                    Log.e(SessionDiagnostics.TAG, "cycleId=$cycleId budget alert evaluation failed", error)
                 }
             }
             if (networkSnapshot?.totalBytes != null) {
+                SessionDiagnostics.log(
+                    this,
+                    "MonitoringPreferences.updateSample(sessionMinutes=${update.sessionMinutes}, " +
+                        "sessionActive=${update.active}, sampledAtWallMs=$now)"
+                )
                 MonitoringPreferences.updateSample(
                     this,
                     update.sessionMinutes,
@@ -185,20 +322,50 @@ class UsageMonitoringService : Service() {
                     networkSnapshot.wifiBytes ?: 0L
                 )
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(SessionDiagnostics.TAG, "cycleId=$cycleId sampling body FAILED", error)
             MonitoringPreferences.setStatus(
                 this,
                 "A monitoring reading failed. The service will retry."
             )
-        } finally {
-            sendBroadcast(Intent(ACTION_SAMPLE_UPDATED).setPackage(packageName))
-            handler?.postDelayed(sampleRunnable, config.samplingIntervalSeconds * 1_000L)
         }
+        return intervalMillis
+    }
+
+    private fun logSchedulerState(
+        event: String,
+        cycleId: Long,
+        delayMillis: Long,
+        accepted: Boolean
+    ) {
+        val sampleHandler = handler
+        val sampleWorker = worker
+        val pendingCallback = when {
+            sampleHandler == null -> "no_handler"
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                sampleHandler.hasCallbacks(sampleRunnable).toString()
+            else -> "unsupported_api"
+        }
+        val looperQuitting = when {
+            sampleHandler == null -> "unknown_no_handler"
+            accepted -> "false_post_accepted"
+            else -> "true_post_rejected"
+        }
+        Log.d(
+            SessionDiagnostics.TAG,
+            "scheduler event=$event cycleId=$cycleId expectedNextCycleId=${cycleId + 1} " +
+                "delayMs=$delayMillis accepted=$accepted hasPendingCallback=$pendingCallback " +
+                "handlerPresent=${sampleHandler != null} " +
+                "threadAlive=${sampleWorker?.isAlive == true} " +
+                "looperThreadAlive=${sampleHandler?.looper?.thread?.isAlive == true} " +
+                "looperQuitting=$looperQuitting"
+        )
     }
 
     private fun stopMonitoring() {
         handler?.removeCallbacks(sampleRunnable)
         MonitoringPreferences.setRunning(this, false)
+        notifyMonitoringStateChanged()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -206,6 +373,10 @@ class UsageMonitoringService : Service() {
             stopForeground(true)
         }
         stopSelf()
+    }
+
+    private fun notifyMonitoringStateChanged() {
+        sendBroadcast(Intent(ACTION_MONITORING_STATE_CHANGED).setPackage(packageName))
     }
 
     private fun createChannel() {
@@ -231,6 +402,7 @@ class UsageMonitoringService : Service() {
         handler?.removeCallbacksAndMessages(null)
         worker?.quitSafely()
         MonitoringPreferences.setRunning(this, false)
+        notifyMonitoringStateChanged()
         super.onDestroy()
     }
 
@@ -240,7 +412,15 @@ class UsageMonitoringService : Service() {
         const val ACTION_START = "app.unscroll.monitoring.START"
         const val ACTION_STOP = "app.unscroll.monitoring.STOP"
         const val ACTION_SAMPLE_UPDATED = "app.unscroll.monitoring.SAMPLE_UPDATED"
+        const val ACTION_MONITORING_STATE_CHANGED = "app.unscroll.monitoring.STATE_CHANGED"
         private const val CHANNEL_ID = "unscroll_monitoring"
         private const val NOTIFICATION_ID = 701
     }
 }
+
+internal fun resolveSamplingDelayMillis(
+    configuredIntervalSeconds: Int?,
+    fallbackIntervalSeconds: Int
+): Long =
+    (configuredIntervalSeconds ?: fallbackIntervalSeconds)
+        .coerceIn(15, 300) * 1_000L

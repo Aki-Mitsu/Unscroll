@@ -16,7 +16,9 @@ import app.unscroll.data.local.preferences.OnboardingPreferences
 import app.unscroll.alerts.SessionAlertNotifier
 import app.unscroll.ui.onboarding.UsageAccessOnboardingScreen
 import app.unscroll.monitoring.UsageMonitoringService
+import app.unscroll.monitoring.SessionDiagnostics
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -76,7 +78,7 @@ internal fun Dashboard() {
     var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
     var usageMessage by remember { mutableStateOf("Checking Android network totals…") }
     var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
-    var monitoring by remember { mutableStateOf(MonitoringPreferences.isRunning(context)) }
+    var monitoring by remember { mutableStateOf(isMonitoringServiceForeground(context)) }
     var sessionMinutes by remember { mutableIntStateOf(MonitoringPreferences.sessionMinutes(context)) }
     var sessionActive by remember { mutableStateOf(MonitoringPreferences.isActive(context)) }
     var refreshingUsage by remember { mutableStateOf(false) }
@@ -98,6 +100,22 @@ internal fun Dashboard() {
     var selectedNav by remember { mutableIntStateOf(0) }
     var showEditBudgets by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
+
+    fun reconcileMonitoringState(refreshStatus: Boolean = false) {
+        val wasRunning = monitoring
+        val serviceRunning = isMonitoringServiceForeground(context)
+        val savedRunning = MonitoringPreferences.isRunning(context)
+        val stateChanged = wasRunning != serviceRunning || savedRunning != serviceRunning
+        if (savedRunning != serviceRunning) {
+            MonitoringPreferences.setRunning(context, serviceRunning)
+        }
+        monitoring = serviceRunning
+        if (refreshStatus || stateChanged) {
+            monitoringStatus = MonitoringPreferences.status(context).ifBlank {
+                if (serviceRunning) "Monitoring is active." else "Monitoring is stopped."
+            }
+        }
+    }
 
     fun refreshUsage() {
         if (refreshingUsage) return
@@ -128,15 +146,28 @@ internal fun Dashboard() {
 
     val lifecycleOwner = context as? LifecycleOwner
     DisposableEffect(lifecycleOwner) {
+        reconcileMonitoringState(refreshStatus = true)
+        val serviceStateHandler = Handler(Looper.getMainLooper())
+        val serviceStatePoll = object : Runnable {
+            override fun run() {
+                reconcileMonitoringState()
+                if (lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) {
+                    serviceStateHandler.postDelayed(this, SERVICE_STATE_POLL_INTERVAL_MS)
+                }
+            }
+        }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 detectionConfig = SettingsPreferences.load(context)
                 budgetConfig = BudgetPreferences.load(context)
                 monitoredAppKeys = MonitoredAppsPreferences.enabledKeys(context)
-                monitoring = MonitoringPreferences.isRunning(context)
-                monitoringStatus = MonitoringPreferences.status(context)
+                reconcileMonitoringState(refreshStatus = true)
                 sessionMinutes = MonitoringPreferences.sessionMinutes(context)
                 sessionActive = MonitoringPreferences.isActive(context)
+                SessionDiagnostics.log(
+                    context,
+                    "dashboard state source=on_resume sessionActive=$sessionActive sessionMinutes=$sessionMinutes"
+                )
                 val activityIntent = (context as? Activity)?.intent
                 if (activityIntent?.getBooleanExtra(
                         SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
@@ -147,25 +178,39 @@ internal fun Dashboard() {
                     activityIntent.removeExtra(SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION)
                 }
                 refreshUsage()
+                serviceStateHandler.removeCallbacks(serviceStatePoll)
+                serviceStateHandler.post(serviceStatePoll)
+            } else if (event == Lifecycle.Event.ON_PAUSE) {
+                serviceStateHandler.removeCallbacks(serviceStatePoll)
             }
         }
         lifecycleOwner?.lifecycle?.addObserver(observer)
-        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+        onDispose {
+            serviceStateHandler.removeCallbacks(serviceStatePoll)
+            lifecycleOwner?.lifecycle?.removeObserver(observer)
+        }
     }
     DisposableEffect(context, executor) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
-                monitoring = MonitoringPreferences.isRunning(context)
-                monitoringStatus = MonitoringPreferences.status(context)
+                reconcileMonitoringState(refreshStatus = true)
                 sessionMinutes = MonitoringPreferences.sessionMinutes(context)
                 sessionActive = MonitoringPreferences.isActive(context)
-                refreshUsage()
+                SessionDiagnostics.log(
+                    context,
+                    "dashboard state source=sample_broadcast sessionActive=$sessionActive sessionMinutes=$sessionMinutes"
+                )
+                if (intent?.action == UsageMonitoringService.ACTION_SAMPLE_UPDATED) refreshUsage()
             }
+        }
+        val filter = IntentFilter().apply {
+            addAction(UsageMonitoringService.ACTION_SAMPLE_UPDATED)
+            addAction(UsageMonitoringService.ACTION_MONITORING_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(UsageMonitoringService.ACTION_SAMPLE_UPDATED),
+            filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -186,13 +231,9 @@ internal fun Dashboard() {
             if (start && Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(context, intent)
             else context.startService(intent)
         }.onSuccess {
-            monitoring = start
-            monitoringStatus = if (start) {
-                "Checking Usage Access and foreground app activity…"
-            } else {
-                "Monitoring is stopped."
-            }
+            monitoringStatus = if (start) "Starting monitoring…" else "Stopping monitoring…"
         }.onFailure {
+            reconcileMonitoringState(refreshStatus = true)
             monitoringStatus = "Monitoring could not start. Check notification permission and Android Settings."
         }
     }
@@ -307,6 +348,16 @@ internal fun Dashboard() {
         if (showBreakIntervention) {
             BreakInterventionDialog(onDismiss = { showBreakIntervention = false })
         }
+    }
+}
+
+private const val SERVICE_STATE_POLL_INTERVAL_MS = 2_000L
+
+@Suppress("DEPRECATION")
+private fun isMonitoringServiceForeground(context: Context): Boolean {
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    return activityManager.getRunningServices(Int.MAX_VALUE).any { service ->
+        service.service.className == UsageMonitoringService::class.java.name && service.foreground
     }
 }
 

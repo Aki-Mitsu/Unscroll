@@ -17,11 +17,22 @@ internal object NetworkActivityRateCalculator {
         app: NetworkActivityCounters,
         baseline: NetworkAppBaseline?,
         snapshot: NetworkActivitySnapshot,
-        maxFreshWindowMillis: Long
+        maxFreshWindowMillis: Long,
+        diagnostic: ((String) -> Unit)? = null
     ): Pair<NetworkActivityClassification, NetworkActiveWindow?> {
+        fun unknown(reason: String): Pair<NetworkActivityClassification, NetworkActiveWindow?> {
+            diagnostic?.invoke("classification=UNKNOWN app=${app.key} reason=$reason")
+            return NetworkActivityClassification.UNKNOWN to null
+        }
+
+        diagnostic?.invoke(
+            "counters app=${app.key} " +
+                "mobile{${describeCounter(baseline?.mobile, app.mobileBytes, snapshot.elapsedRealtimeMillis, maxFreshWindowMillis)}} " +
+                "wifi{${describeCounter(baseline?.wifi, app.wifiBytes, snapshot.elapsedRealtimeMillis, maxFreshWindowMillis)}}"
+        )
         if (baseline == null || baseline.identity != app.identity ||
             baseline.localDayStartMillis != snapshot.localDayStartMillis
-        ) return NetworkActivityClassification.UNKNOWN to null
+        ) return unknown("baseline_missing_or_identity_or_day_changed")
 
         val mobile = counterWindow(
             baseline.mobile, app.mobileBytes, snapshot.elapsedRealtimeMillis, maxFreshWindowMillis
@@ -30,7 +41,7 @@ internal object NetworkActivityRateCalculator {
             baseline.wifi, app.wifiBytes, snapshot.elapsedRealtimeMillis, maxFreshWindowMillis
         )
         val valid = listOfNotNull(mobile, wifi)
-        if (valid.isEmpty()) return NetworkActivityClassification.UNKNOWN to null
+        if (valid.isEmpty()) return unknown("no_fresh_comparable_network_counters")
 
         val aligned = mobile != null && wifi != null &&
             mobile.startElapsedMillis == wifi.startElapsedMillis
@@ -41,17 +52,18 @@ internal object NetworkActivityRateCalculator {
             val wifiRate = wifi
             selected = listOf(mobileRate, wifiRate)
             totalBytes = saturatingAdd(mobileRate.deltaBytes, wifiRate.deltaBytes)
-            if (totalBytes == 0L) return NetworkActivityClassification.UNKNOWN to null
+            if (totalBytes == 0L) return unknown("mobile_and_wifi_counters_unchanged")
         } else {
             // If both sources have readings but their windows differ, summing would
             // overlap time. Rebaseline and wait for aligned windows instead.
             if (mobile != null && wifi != null) {
-                return NetworkActivityClassification.UNKNOWN to null
+                return unknown("mobile_and_wifi_windows_misaligned")
             }
             val knownRate = mobile ?: wifi
-                ?: return NetworkActivityClassification.UNKNOWN to null
-            if (ratePerMinute(knownRate) < THRESHOLD_BYTES_PER_MINUTE) {
-                return NetworkActivityClassification.UNKNOWN to null
+                ?: return unknown("no_valid_network_counter")
+            val knownRatePerMinute = ratePerMinute(knownRate)
+            if (knownRatePerMinute < THRESHOLD_BYTES_PER_MINUTE) {
+                return unknown("one_network_unavailable_known_rate_below_threshold rateKiBPerMin=${knownRatePerMinute / 1024.0}")
             }
             selected = listOf(knownRate)
             totalBytes = knownRate.deltaBytes
@@ -59,14 +71,22 @@ internal object NetworkActivityRateCalculator {
 
         val start = selected.minOf { it.startElapsedMillis }
         val duration = snapshot.elapsedRealtimeMillis - start
-        if (duration <= 0L) return NetworkActivityClassification.UNKNOWN to null
+        if (duration <= 0L) return unknown("non_positive_window_duration elapsedMs=$duration")
         val rate = totalBytes.toDouble() * 60_000.0 / duration.toDouble()
         val classification = if (rate >= THRESHOLD_BYTES_PER_MINUTE) {
             NetworkActivityClassification.ACTIVE
         } else {
             NetworkActivityClassification.INACTIVE
         }
-        if (classification != NetworkActivityClassification.ACTIVE) return classification to null
+        diagnostic?.invoke(
+            "rate app=${app.key} mobileDeltaBytes=${mobile?.deltaBytes ?: "unavailable"} " +
+                "wifiDeltaBytes=${wifi?.deltaBytes ?: "unavailable"} totalBytes=$totalBytes " +
+                "elapsedMs=$duration rateKiBPerMin=${rate / 1024.0} classification=$classification " +
+                "reason=threshold_200KiBPerMin"
+        )
+        if (classification != NetworkActivityClassification.ACTIVE) {
+            return classification to null
+        }
         return classification to NetworkActiveWindow(
             appKey = app.key,
             startElapsedMillis = start,
@@ -74,6 +94,27 @@ internal object NetworkActivityRateCalculator {
             startWallMillis = snapshot.wallTimeMillis - duration,
             durationMillis = duration
         )
+    }
+
+    private fun describeCounter(
+        previous: NetworkCounterPoint?,
+        currentBytes: Long?,
+        currentElapsedMillis: Long,
+        maxFreshWindowMillis: Long
+    ): String {
+        if (previous == null) return "unavailable=baseline"
+        if (currentBytes == null) return "unavailable=reading"
+        val elapsedMillis = currentElapsedMillis - previous.elapsedRealtimeMillis
+        val deltaBytes = currentBytes - previous.bytes
+        val reason = when {
+            currentBytes < 0L -> "invalid_counter"
+            elapsedMillis <= 0L -> "non_positive_elapsed"
+            elapsedMillis > maxFreshWindowMillis -> "stale_window"
+            currentBytes < previous.bytes -> "counter_decreased"
+            else -> "valid"
+        }
+        return "previousBytes=${previous.bytes} currentBytes=$currentBytes deltaBytes=$deltaBytes " +
+            "elapsedMs=$elapsedMillis state=$reason"
     }
 
     fun updateBaselines(

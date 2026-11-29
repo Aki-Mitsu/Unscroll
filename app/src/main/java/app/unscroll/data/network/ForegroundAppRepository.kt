@@ -14,8 +14,8 @@ internal data class ForegroundAppSample(
 }
 
 /**
- * Reads foreground app transitions from Usage Access. NetworkStats history uses
- * coarse buckets and is not suitable for short session timing.
+ * Reads foreground transitions from Usage Access so network counter windows can
+ * be attributed to the app that stayed in the foreground.
  */
 internal object ForegroundAppRepository {
     private const val FILE = "foreground_app_state"

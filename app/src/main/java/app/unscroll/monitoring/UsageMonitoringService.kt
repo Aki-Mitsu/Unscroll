@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import app.unscroll.R
 import app.unscroll.alerts.BudgetAlertNotifier
@@ -20,6 +21,10 @@ import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.data.network.NetworkUsageRepository
 import app.unscroll.data.network.ForegroundAppRepository
+import app.unscroll.domain.detection.NetworkActivityClassification
+import app.unscroll.domain.detection.NetworkActivityCounters
+import app.unscroll.domain.detection.NetworkActivityLogic
+import app.unscroll.domain.detection.NetworkActivitySnapshot
 import app.unscroll.domain.detection.SessionDetector
 
 class UsageMonitoringService : Service() {
@@ -31,6 +36,7 @@ class UsageMonitoringService : Service() {
         super.onCreate()
         worker = HandlerThread("unscroll-network-stats").also { it.start() }
         handler = Handler(worker!!.looper)
+        SessionDetector.prepareForServiceStart(this)
         createChannel()
     }
 
@@ -67,73 +73,101 @@ class UsageMonitoringService : Service() {
     }
 
     private fun sampleAndSchedule() {
-        val now = System.currentTimeMillis()
         val config = SettingsPreferences.load(this)
 
         try {
+            // This single daily snapshot feeds both session detection and budget alerts.
+            val networkSnapshot = runCatching {
+                NetworkUsageRepository.queryToday(this)
+            }.getOrNull()
+            val now = System.currentTimeMillis()
+            val elapsedNow = SystemClock.elapsedRealtime()
             val foregroundSample = ForegroundAppRepository.sample(this, now)
-            if (foregroundSample == null) {
-                MonitoringPreferences.setStatus(
-                    this,
-                    "Usage Access readings are unavailable. Check Usage Access in Settings."
-                )
-            } else {
-                val enabledStages = AlertPreferences.stages()
-                    .filter { AlertPreferences.enabled(this, it) }
-                    .toSet()
-                val previousState = SessionDetector.loadState(this)
-                val update = SessionDetector.evaluate(
-                    previous = previousState,
-                    trackedAppInForeground = foregroundSample.trackedAppInForeground,
-                    now = now,
-                    config = config,
-                    foregroundSinceMillis = foregroundSample.foregroundSinceMillis,
-                    enabledStages = enabledStages
-                )
-                SessionDetector.saveState(this, update.state)
-                MonitoringPreferences.updateSession(
-                    this,
-                    update.sessionMinutes,
-                    update.active,
-                    now
-                )
-                val remindersCanPost = SessionAlertNotifier.canPostNotifications(this)
-                MonitoringPreferences.setStatus(
-                    this,
-                    when {
-                        enabledStages.isNotEmpty() && !remindersCanPost ->
-                            "Session timing is active, but notifications are blocked. Check notification permission and channel settings."
-                        update.active -> "Tracking a monitored app foreground session."
-                        else -> "No monitored app is currently in the foreground."
-                    }
-                )
-                update.triggeredStages.forEach { stage ->
-                    val minutes = when (stage) {
-                        AlertPreferences.GENTLE_REMINDER -> 15
-                        AlertPreferences.FOCUS_ALARM -> 25
-                        else -> 35
-                    }
-                    runCatching {
-                        SessionAlertNotifier.show(this, stage, minutes)
-                    }.onSuccess { posted ->
-                        if (!posted) {
-                            MonitoringPreferences.setStatus(
-                                this,
-                                "A reminder could not be posted. Check notification permission and channel settings."
+            val foregroundPackage = foregroundSample
+                ?.takeIf { it.trackedAppInForeground }
+                ?.packageName
+            val activitySnapshot = networkSnapshot?.let { snapshot ->
+                NetworkActivitySnapshot(
+                    wallTimeMillis = snapshot.sampledAtMillis,
+                    elapsedRealtimeMillis = snapshot.sampledAtElapsedRealtimeMillis,
+                    localDayStartMillis = snapshot.localDayStartMillis,
+                    apps = snapshot.apps.mapNotNull { app ->
+                        val identity = app.uidIdentity
+                        if (!app.installed || app.key.isBlank() || identity.isNullOrBlank()) {
+                            null
+                        } else {
+                            NetworkActivityCounters(
+                                key = app.key,
+                                identity = identity,
+                                packageNames = app.packageNames,
+                                mobileBytes = app.mobileBytes,
+                                wifiBytes = app.wifiBytes
                             )
                         }
-                    }.onFailure {
+                    }
+                )
+            }
+            val enabledStages = AlertPreferences.stages()
+                .filter { AlertPreferences.enabled(this, it) }
+                .toSet()
+            val update = SessionDetector.evaluate(
+                previous = SessionDetector.loadState(this),
+                foregroundPackage = foregroundPackage,
+                foregroundSinceWallMillis = foregroundSample?.foregroundSinceMillis ?: 0L,
+                snapshot = activitySnapshot,
+                wallNowMillis = now,
+                elapsedNowMillis = elapsedNow,
+                config = config,
+                enabledStages = enabledStages
+            )
+            SessionDetector.saveState(this, update.state)
+            MonitoringPreferences.updateSession(this, update.sessionMinutes, update.active, now)
+
+            val remindersCanPost = SessionAlertNotifier.canPostNotifications(this)
+            val monitoringStatus = when {
+                foregroundSample == null ->
+                    "Usage Access readings are unavailable. Check Usage Access in Settings."
+                enabledStages.isNotEmpty() && !remindersCanPost ->
+                    "Session interventions are ready, but notifications are blocked. Check permission and channel settings."
+                config.samplingIntervalSeconds >= config.idleGapMinutes * 60 ->
+                    "For session timing, set the sampling interval shorter than the idle gap."
+                networkSnapshot == null ->
+                    "Network statistics are unavailable; confirmed activity time is paused."
+                update.active && update.classification == NetworkActivityClassification.ACTIVE ->
+                    "Network-confirmed active time: ${update.sessionMinutes} min."
+                update.active ->
+                    "Recent network-confirmed session: ${update.sessionMinutes} active min; idle grace is running."
+                update.classification == NetworkActivityClassification.ACTIVE ->
+                    "Confirming network activity with a second fresh sample."
+                foregroundPackage != null ->
+                    "Waiting for qualifying activity from the foreground app."
+                else -> "No monitored app is currently in the foreground."
+            }
+            MonitoringPreferences.setStatus(this, monitoringStatus)
+
+            update.triggeredStages.forEach { stage ->
+                val minutes = when (stage) {
+                    AlertPreferences.GENTLE_REMINDER -> 15
+                    AlertPreferences.FOCUS_ALARM -> 25
+                    else -> 35
+                }
+                runCatching {
+                    SessionAlertNotifier.show(this, stage, minutes)
+                }.onSuccess { posted ->
+                    if (!posted) {
                         MonitoringPreferences.setStatus(
                             this,
                             "A reminder could not be posted. Check notification permission and channel settings."
                         )
                     }
+                }.onFailure {
+                    MonitoringPreferences.setStatus(
+                        this,
+                        "A reminder could not be posted. Check notification permission and channel settings."
+                    )
                 }
             }
 
-            val networkSnapshot = runCatching {
-                NetworkUsageRepository.queryToday(this)
-            }.getOrNull()
             val budgetConfig = runCatching { BudgetPreferences.load(this) }.getOrNull()
             if (networkSnapshot != null && budgetConfig != null) {
                 runCatching {
@@ -143,8 +177,8 @@ class UsageMonitoringService : Service() {
             if (networkSnapshot?.totalBytes != null) {
                 MonitoringPreferences.updateSample(
                     this,
-                    MonitoringPreferences.sessionMinutes(this),
-                    MonitoringPreferences.isActive(this),
+                    update.sessionMinutes,
+                    update.active,
                     now,
                     networkSnapshot.totalBytes!!,
                     networkSnapshot.mobileBytes ?: 0L,

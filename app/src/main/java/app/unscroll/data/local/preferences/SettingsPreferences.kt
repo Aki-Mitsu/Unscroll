@@ -3,7 +3,7 @@ package app.unscroll.data.local.preferences
 import android.content.Context
 import app.unscroll.domain.detection.DetectionConfig
 
-/** Stores foreground session timing preferences on-device. */
+/** Stores session sampling interval and idle-gap preferences on-device. */
 object SettingsPreferences {
     private const val FILE_NAME = "monitoring_settings"
     private const val KEY_SAMPLING_INTERVAL = "sampling_interval_seconds"

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import java.util.Calendar
 
@@ -16,15 +17,27 @@ internal data class MonitoredAppUsage(
     val packageName: String?,
     val installed: Boolean,
     val mobileBytes: Long?,
-    val wifiBytes: Long?
+    val wifiBytes: Long?,
+    val packageNames: Set<String> = emptySet(),
+    val uidIdentity: String? = null
 ) {
+    val key: String
+        get() = when (name) {
+            "TikTok" -> "tiktok"
+            "Instagram" -> "instagram"
+            "Facebook" -> "facebook"
+            else -> ""
+        }
+
     val totalBytes: Long?
         get() = if (mobileBytes != null && wifiBytes != null) mobileBytes + wifiBytes else null
 }
 
 internal data class UsageSnapshot(
     val apps: List<MonitoredAppUsage>,
-    val sampledAtMillis: Long
+    val sampledAtMillis: Long,
+    val sampledAtElapsedRealtimeMillis: Long = 0L,
+    val localDayStartMillis: Long = 0L
 ) {
     private val installedApps: List<MonitoredAppUsage>
         get() = apps.filter { it.installed }
@@ -51,18 +64,12 @@ internal data class UsageSnapshot(
         value: (MonitoredAppUsage) -> Long?
     ): Long? {
         if (appKeys.isEmpty()) return null
-        val selectedInstalled = apps.filter { it.installed && it.key() in appKeys }
+        val selectedInstalled = apps.filter { it.installed && it.key in appKeys }
         if (selectedInstalled.isEmpty()) return null
         val values = selectedInstalled.map(value)
         return if (values.all { it != null }) values.sumOf { it ?: 0L } else null
     }
 
-    private fun MonitoredAppUsage.key(): String = when (name) {
-        "TikTok" -> "tiktok"
-        "Instagram" -> "instagram"
-        "Facebook" -> "facebook"
-        else -> ""
-    }
 }
 
 internal object NetworkUsageRepository {
@@ -101,6 +108,7 @@ internal object NetworkUsageRepository {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val end = System.currentTimeMillis()
+        val elapsedEnd = SystemClock.elapsedRealtime()
 
         val apps = targets
             .filter { MonitoredAppsPreferences.isEnabled(context, it.preferenceKey()) }
@@ -113,15 +121,23 @@ internal object NetworkUsageRepository {
             } else {
                 val uids = packages.map { it.second }.distinct()
                 MonitoredAppUsage(
-                    target.name,
-                    packages.first().first,
-                    true,
-                    queryNetworkBytes(manager, ConnectivityManager.TYPE_MOBILE, uids, start, end),
-                    queryNetworkBytes(manager, ConnectivityManager.TYPE_WIFI, uids, start, end)
+                    name = target.name,
+                    packageName = packages.first().first,
+                    installed = true,
+                    mobileBytes = queryNetworkBytes(manager, ConnectivityManager.TYPE_MOBILE, uids, start, end),
+                    wifiBytes = queryNetworkBytes(manager, ConnectivityManager.TYPE_WIFI, uids, start, end),
+                    packageNames = packages.map { it.first }.toSet(),
+                    uidIdentity = packages.sortedBy { it.first }
+                        .joinToString(separator = "|") { "${it.first}:${it.second}" }
                 )
             }
         }
-        return UsageSnapshot(apps, end)
+        return UsageSnapshot(
+            apps = apps,
+            sampledAtMillis = end,
+            sampledAtElapsedRealtimeMillis = elapsedEnd,
+            localDayStartMillis = start
+        )
     }
 
     private fun Target.preferenceKey(): String = when (name) {

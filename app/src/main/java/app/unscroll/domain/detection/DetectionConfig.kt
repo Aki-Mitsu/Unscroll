@@ -1,6 +1,6 @@
 package app.unscroll.domain.detection
 
-/** User-configurable timing inputs for foreground-app session detection. */
+/** User-configurable sampling and idle-gap inputs for network-confirmed sessions. */
 data class DetectionConfig(
     val samplingIntervalSeconds: Int = DEFAULT_SAMPLING_INTERVAL_SECONDS,
     val idleGapMinutes: Int = DEFAULT_IDLE_GAP_MINUTES

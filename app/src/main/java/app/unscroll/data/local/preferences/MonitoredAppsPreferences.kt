@@ -3,7 +3,7 @@ package app.unscroll.data.local.preferences
 import android.content.Context
 
 /**
- * Local selection of apps used for foreground session detection and budget alerts.
+ * Local selection used for foreground attribution, network session detection, and budget alerts.
  * Enabled by default to preserve the app's previous behavior.
  */
 internal object MonitoredAppsPreferences {

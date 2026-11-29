@@ -130,7 +130,7 @@ internal fun MonitoringStatusCard(
             Text(
                 when {
                     !monitoring -> "Monitoring is paused. Resume it whenever you're ready."
-                    sessionActive -> "Current session: $sessionMinutes min"
+                    sessionActive -> "Network-confirmed active time: $sessionMinutes min"
                     status.isNotBlank() -> status
                     else -> "Unscroll checks selected social apps in the background."
                 },

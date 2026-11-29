@@ -319,7 +319,7 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
         if (sessionActive) {
             Surface(color = HomeAmberTint, shape = CircleShape) {
                 Text(
-                    "Foreground session · $sessionMinutes min",
+                    "Network-confirmed session · $sessionMinutes active min",
                     color = HomeAmber,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,

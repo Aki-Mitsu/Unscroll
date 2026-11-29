@@ -20,13 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private const val ADJUSTMENT_MB = 50
-private data class BudgetPreset(val name: String, val totalMb: Int)
-
-private val budgetPresets = listOf(
-    BudgetPreset("Minimal", 1_200),
-    BudgetPreset("Default", 2_400),
-    BudgetPreset("Relaxed", 4_000)
-)
 
 @Composable
 internal fun EditBudgetsScreen(
@@ -67,11 +60,6 @@ internal fun EditBudgetsScreen(
                     stepMb = ADJUSTMENT_MB
                 )
             }
-            QuickBalancePresets(
-                presets = budgetPresets.map { it.name to it.totalMb },
-                selectedTotalMb = combinedMb,
-                onSelect = { total -> draft = distributeTotal(draft, total) }
-            )
             SaveAndCancelActions(
                 canSave = canSave,
                 onSave = { onSave(draft) },
@@ -80,24 +68,6 @@ internal fun EditBudgetsScreen(
             EditBudgetPrivacyFooter()
         }
     }
-}
-
-private fun distributeTotal(config: BudgetConfig, targetMb: Int): BudgetConfig {
-    val oldValues = listOf(config.tiktokDailyMb, config.instagramDailyMb, config.facebookDailyMb)
-    val minimum = BudgetConfig.MIN_APP_CAP_MB
-    val distributable = targetMb - minimum * oldValues.size
-    val totalWeight = oldValues.sum().coerceAtLeast(1)
-    val shares = oldValues.map { distributable.toLong() * it / totalWeight }
-    val remainders = oldValues.map { distributable.toLong() * it % totalWeight }
-    val result = shares.map { it.toInt() + minimum }.toMutableList()
-    val unassigned = targetMb - result.sum()
-    val remainderOrder = remainders.indices.sortedByDescending { remainders[it] }
-    repeat(unassigned) { index -> result[remainderOrder[index]] += 1 }
-    return config.copy(
-        tiktokDailyMb = result[0],
-        instagramDailyMb = result[1],
-        facebookDailyMb = result[2]
-    )
 }
 
 private val EditCanvas = Color(0xFFF9F7FF)

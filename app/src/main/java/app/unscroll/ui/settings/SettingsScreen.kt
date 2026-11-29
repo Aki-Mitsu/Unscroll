@@ -5,6 +5,7 @@ import android.os.Build
 import app.unscroll.ui.alerts.AlertPreferencesSection
 import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +88,7 @@ internal fun SettingsScreen(
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(UnscrollDimensions.SectionSpacing)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SettingsSectionTitle("Monitoring", "Pause or resume background monitoring at any time.")

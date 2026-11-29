@@ -190,8 +190,8 @@ private fun AppDetailCard(
     }
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(10.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

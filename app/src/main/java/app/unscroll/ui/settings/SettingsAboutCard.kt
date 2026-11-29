@@ -2,6 +2,7 @@ package app.unscroll.ui.settings
 
 import app.unscroll.ui.theme.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,8 @@ internal fun AboutUnscrollCard(version: String) {
         }
         Column(
             Modifier.fillMaxWidth().padding(start = 11.dp, end = 11.dp, bottom = 11.dp)
-                .clip(RoundedCornerShape(11.dp)).background(AboutBlueTint).padding(10.dp),
+                .clip(RoundedCornerShape(12.dp)).background(AboutBlueTint)
+                .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp)).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -61,7 +63,7 @@ internal fun AboutUnscrollCard(version: String) {
 @Composable
 private fun AboutAppMark() {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(AboutBlue),
+        Modifier.size(40.dp).clip(RoundedCornerShape(UnscrollDimensions.HeaderBrandCornerRadius)).background(AboutBlue),
         contentAlignment = Alignment.Center
     ) {
         SettingsGlyph("brand", Color.White, Modifier.size(24.dp))

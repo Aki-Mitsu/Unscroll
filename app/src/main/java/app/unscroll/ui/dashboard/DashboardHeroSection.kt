@@ -1,13 +1,15 @@
 package app.unscroll.ui.dashboard
 
-import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardSurface
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.SmallLabelStyle
 import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.SurfaceContainerLow
 import app.unscroll.ui.theme.Teal
+import app.unscroll.ui.theme.UnscrollDimensions
 import app.unscroll.ui.settings.SettingsGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,8 +50,9 @@ internal fun DashboardHeroSection(
             !it.contains("no monitored app", ignoreCase = true)
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
+            .padding(UnscrollDimensions.CardContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(

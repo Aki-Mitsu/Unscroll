@@ -40,8 +40,8 @@ internal fun SettingsAdvancedSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(Card).border(1.dp, Outline.copy(alpha = .45f), RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape)
+                .background(CardSurface).border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,

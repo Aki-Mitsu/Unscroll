@@ -121,8 +121,8 @@ internal fun SettingsSectionTitle(
 @Composable
 internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Card).border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape)
+            .background(CardSurface).border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape),
         content = content
     )
 }
@@ -160,7 +160,7 @@ internal fun MonitoringStatusCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(Outline.copy(alpha = 0.35f)))
+            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(SubtleDivider))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(
                     onClick = onToggle,

@@ -5,9 +5,10 @@ import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.dashboard.formatUsage
 import app.unscroll.ui.settings.SettingsAppGlyph
 import app.unscroll.ui.settings.SettingsGlyph
-import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardSurface
 import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.SmallLabelStyle
 import app.unscroll.ui.theme.Soft
 import app.unscroll.ui.theme.SupportingTextStyle
@@ -70,8 +71,8 @@ internal fun NetworkUsageCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(13.dp),
+        modifier.clip(UnscrollDimensions.StandardCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -108,8 +109,8 @@ internal fun AppBudgetCard(
         else -> "Within plan"
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +173,8 @@ private fun RefreshUsageGlyph(color: Color) {
 @Composable
 internal fun UsageUnavailableCard(message: String, onOpenSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(BudgetBlueTint)
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(BudgetBlueTint)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -185,8 +187,8 @@ internal fun UsageUnavailableCard(message: String, onOpenSettings: () -> Unit) {
 @Composable
 internal fun StudyZonePreferenceCard(enabled: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

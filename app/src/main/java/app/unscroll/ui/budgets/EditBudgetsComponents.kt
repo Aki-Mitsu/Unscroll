@@ -2,6 +2,8 @@ package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsGlyph
+import app.unscroll.ui.theme.SubtleBorder
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,7 +76,9 @@ internal fun EditBudgetsHeader(onBack: () -> Unit, onProfile: () -> Unit) {
 @Composable
 internal fun ThresholdInfoCard() {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFFF0F1FF)).padding(18.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(Color(0xFFF0F1FF))
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
+            .padding(UnscrollDimensions.CardContentPadding),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -97,7 +101,9 @@ internal fun ThresholdInfoCard() {
 internal fun CombinedCapCard(config: BudgetConfig, monitoringEnabled: Boolean) {
     val total = config.totalDailyCapMb
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFFDDE4FF)).padding(17.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(Color(0xFFDDE4FF))
+            .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
+            .padding(UnscrollDimensions.CardContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -158,8 +164,8 @@ internal fun AppAllocationCard(
         else -> "Feed, groups and video · mobile data only"
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(EditCard)
-            .border(1.dp, Color(0xFFECEFFD), RoundedCornerShape(17.dp)).padding(15.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(EditCard)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(UnscrollDimensions.CardContentPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,7 +228,7 @@ internal fun AppAllocationCard(
                 onValueChange((valueMb + stepMb).coerceAtMost(BudgetConfig.MAX_APP_CAP_MB))
             }
         }
-        Surface(color = Color(0xFFF0F1FF), shape = RoundedCornerShape(11.dp)) {
+        Surface(color = Color(0xFFF0F1FF), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,

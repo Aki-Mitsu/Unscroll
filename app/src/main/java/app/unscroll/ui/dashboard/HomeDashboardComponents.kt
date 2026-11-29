@@ -6,11 +6,13 @@ import app.unscroll.ui.settings.SettingsAppMark
 import app.unscroll.ui.settings.SettingsGlyph
 import app.unscroll.ui.theme.AppBarTitleStyle
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardSurface
 import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.OnPrimary
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.PrimaryActionBlue
 import app.unscroll.ui.theme.PrimaryText
 import app.unscroll.ui.theme.Teal
@@ -129,7 +131,7 @@ internal fun HomeDashboardContent(
 ) {
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(UnscrollDimensions.SectionSpacing)
     ) {
         DashboardHeroSection(
             monitoring, monitoringStatus, hasUsageAccess, onToggleMonitoring, onOpenSettings
@@ -166,8 +168,9 @@ internal fun BreathingPlantGlyph() {
 @Composable
 private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(15.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
+            .padding(UnscrollDimensions.CardContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -240,7 +243,9 @@ private fun HomePill(text: String, background: Color, foreground: Color) {
 @Composable
 private fun BreatherCard(onTakeBreak: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HomeBlueTint).padding(horizontal = 14.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(HomeBlueTint)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

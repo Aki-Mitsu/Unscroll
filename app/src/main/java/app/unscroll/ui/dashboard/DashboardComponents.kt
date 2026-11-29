@@ -96,8 +96,8 @@ private fun BudgetCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(13.dp),
+        modifier.clip(UnscrollDimensions.StandardCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

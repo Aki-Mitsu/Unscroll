@@ -4,9 +4,10 @@ import app.unscroll.data.network.UsageSnapshot
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.dashboard.formatUsage
 import app.unscroll.ui.settings.SettingsGlyph
-import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardSurface
 import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.SmallLabelStyle
 import app.unscroll.ui.theme.SupportingTextStyle
 import app.unscroll.ui.theme.Track
@@ -102,8 +103,9 @@ internal fun AggregatedSocialLimitCard(
     val freeBytes = (totalCapBytes - representedUsage).coerceAtLeast(0L)
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Card)
-            .border(1.dp, Outline.copy(alpha = 0.5f), RoundedCornerShape(17.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
+            .padding(UnscrollDimensions.CardContentPadding),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -213,7 +215,8 @@ private fun UsageBadge(text: String, background: Color, foreground: Color) {
 @Composable
 internal fun MindfulConsumptionCard() {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OverviewBlueTint).padding(13.dp),
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(OverviewBlueTint)
+            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

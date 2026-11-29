@@ -295,11 +295,7 @@ internal fun Dashboard() {
                         monitoringStatus = monitoringStatus,
                         onRefreshUsage = ::refreshUsage,
                         onOpenSettings = { selectedNav = 2 },
-                        onEditBudgets = { showEditBudgets = true },
-                        onConfigChange = { updated ->
-                            budgetConfig = updated
-                            BudgetPreferences.save(context, updated)
-                        }
+                        onEditBudgets = { showEditBudgets = true }
                     )
                 }
                 

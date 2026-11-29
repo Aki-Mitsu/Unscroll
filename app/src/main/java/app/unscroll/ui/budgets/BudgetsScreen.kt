@@ -40,7 +40,6 @@ internal fun BudgetsScreen(
     modifier: Modifier = Modifier,
     config: BudgetConfig,
     monitoredAppKeys: Set<String>,
-    onConfigChange: (BudgetConfig) -> Unit,
     usage: UsageSnapshot?,
     refreshingUsage: Boolean,
     monitoringEnabled: Boolean,
@@ -152,9 +151,6 @@ internal fun BudgetsScreen(
                 }
             }
 
-            StudyZonePreferenceCard(config.studyZoneEnabled) {
-                onConfigChange(config.copy(studyZoneEnabled = !config.studyZoneEnabled))
-            }
             MindfulConsumptionCard()
             EditBudgetsPlaceholder(onClick = onEditBudgets)
             BudgetsFooter()

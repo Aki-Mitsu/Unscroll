@@ -1,6 +1,7 @@
 package app.unscroll.ui.settings
 
 import app.unscroll.domain.detection.DetectionConfig
+import app.unscroll.ui.alerts.InterventionStage
 import app.unscroll.ui.alerts.TestNotificationCard
 import app.unscroll.ui.theme.*
 import androidx.compose.foundation.background
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +33,8 @@ import androidx.compose.foundation.layout.size
 @Composable
 internal fun SettingsAdvancedSection(
     config: DetectionConfig,
-    onConfigChange: (DetectionConfig) -> Unit
+    onConfigChange: (DetectionConfig) -> Unit,
+    onTestIntervention: (InterventionStage) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -46,7 +50,7 @@ internal fun SettingsAdvancedSection(
             SettingsIconTile("advanced", Color(0xFFE8EDFF), Color(0xFF2563EB), 32.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Advanced Monitoring", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text("Sampling, idle reset, and test notification", color = Muted, fontSize = 10.sp)
+                Text("Sampling, idle reset, and intervention tests", color = Muted, fontSize = 10.sp)
             }
             SettingsGlyph(if (expanded) "collapse" else "expand", Teal, Modifier.size(18.dp))
         }
@@ -74,6 +78,44 @@ internal fun SettingsAdvancedSection(
                 )
             }
             TestNotificationCard()
+            InterventionTestControls(onTestIntervention)
+        }
+    }
+}
+
+@Composable
+private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
+    SettingsCard {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Intervention Tests", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Preview and test Unscroll's three intervention experiences. These manual tests do not represent an actual detected scrolling session.",
+                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+            InterventionStage.entries.forEach { stage ->
+                val label = when (stage) {
+                    InterventionStage.GENTLE_REMINDER -> "Test Gentle Reminder (15 minutes)"
+                    InterventionStage.FRICTION_ALARM -> "Test Friction Alarm (25 minutes)"
+                    InterventionStage.FULL_BREAK -> "Test Full Break (35 minutes)"
+                }
+                Button(
+                    onClick = { onTest(stage) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE8EDFF),
+                        contentColor = Color(0xFF2454C6)
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 12.dp, vertical = 7.dp
+                    )
+                ) {
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }

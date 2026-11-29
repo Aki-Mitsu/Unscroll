@@ -14,10 +14,14 @@ import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import app.unscroll.data.local.preferences.OnboardingPreferences
 import app.unscroll.alerts.SessionAlertNotifier
+import app.unscroll.ui.alerts.InterventionStage
+import app.unscroll.ui.alerts.InterventionPresentation
+import app.unscroll.ui.alerts.FrictionAlarmScreen
+import app.unscroll.ui.alerts.FullBreakScreen
+import app.unscroll.MainActivity
 import app.unscroll.ui.onboarding.UsageAccessOnboardingScreen
 import app.unscroll.monitoring.UsageMonitoringService
 import app.unscroll.monitoring.SessionDiagnostics
-import android.app.Activity
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -26,6 +30,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.Build
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -49,7 +54,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,16 +95,44 @@ internal fun Dashboard() {
                 !OnboardingPreferences.hasSeenUsageAccess(context)
         )
     }
-    var showBreakIntervention by remember {
-        mutableStateOf(
-            (context as? Activity)?.intent?.getBooleanExtra(
-                SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
-                false
-            ) == true
+    var showBreakIntervention by remember { mutableStateOf(false) }
+    var activeIntervention by remember { mutableStateOf<InterventionPresentation?>(null) }
+    var selectedNav by remember { mutableIntStateOf(0) }
+    val mainActivity = context as? MainActivity
+    val launchIntent = mainActivity?.launchIntent
+
+    LaunchedEffect(launchIntent) {
+        val incoming = launchIntent ?: return@LaunchedEffect
+        val stage = InterventionStage.fromId(
+            incoming.getStringExtra(SessionAlertNotifier.EXTRA_INTERVENTION_STAGE)
         )
+        val legacyBreakIntent = incoming.getBooleanExtra(
+            SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
+            false
+        )
+        val routedStage = stage ?: if (legacyBreakIntent) InterventionStage.FULL_BREAK else null
+        if (routedStage == InterventionStage.GENTLE_REMINDER) {
+            selectedNav = 0
+        } else if (routedStage != null) {
+            val testPreview = incoming.getBooleanExtra(SessionAlertNotifier.EXTRA_TEST_PREVIEW, false)
+            activeIntervention = if (testPreview) {
+                InterventionPresentation.preview(routedStage)
+            } else {
+                InterventionPresentation(
+                    stage = routedStage,
+                    testPreview = false,
+                    sessionDurationMillis = MonitoringPreferences.sessionMinutes(context)
+                        .takeIf { it > 0 }?.times(60_000L)
+                )
+            }
+        }
+        mainActivity.consumeLaunchIntent(incoming)
+    }
+
+    BackHandler(enabled = activeIntervention != null) {
+        activeIntervention = null
     }
     var selectedFilter by remember { mutableIntStateOf(0) }
-    var selectedNav by remember { mutableIntStateOf(0) }
     var showEditBudgets by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
@@ -168,15 +203,6 @@ internal fun Dashboard() {
                     context,
                     "dashboard state source=on_resume sessionActive=$sessionActive sessionMinutes=$sessionMinutes"
                 )
-                val activityIntent = (context as? Activity)?.intent
-                if (activityIntent?.getBooleanExtra(
-                        SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION,
-                        false
-                    ) == true
-                ) {
-                    showBreakIntervention = true
-                    activityIntent.removeExtra(SessionAlertNotifier.EXTRA_SHOW_BREAK_INTERVENTION)
-                }
                 refreshUsage()
                 serviceStateHandler.removeCallbacks(serviceStatePoll)
                 serviceStateHandler.post(serviceStatePoll)
@@ -262,12 +288,56 @@ internal fun Dashboard() {
                 .background(Canvas)
                 .padding(WindowInsets.systemBars.asPaddingValues())
         ) {
-            when (selectedNav) {
-                0 -> HomeHeader(onOpenSettings = { selectedNav = 2 })
-                1 -> Unit // BudgetsScreen renders its own reference-specific header.
-                else -> SettingsHeader()
+            if (activeIntervention == null) {
+                when (selectedNav) {
+                    0 -> HomeHeader(onOpenSettings = { selectedNav = 2 })
+                    1 -> Unit // BudgetsScreen renders its own reference-specific header.
+                    else -> SettingsHeader()
+                }
             }
-            when (selectedNav) {
+            val intervention = activeIntervention
+            if (intervention != null) {
+                when (intervention.stage) {
+                    InterventionStage.GENTLE_REMINDER -> Unit
+                    InterventionStage.FRICTION_ALARM -> FrictionAlarmScreen(
+                        modifier = Modifier.weight(1f),
+                        presentation = intervention,
+                        onTakePause = { showBreakIntervention = true },
+                        onSnooze = {
+                            val scheduled = SessionAlertNotifier.scheduleSnooze(
+                                context,
+                                intervention.stage,
+                                intervention.testPreview
+                            )
+                            if (scheduled) Toast.makeText(
+                                context,
+                                "Snoozed for about 5 minutes. Android may delay delivery.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            scheduled
+                        },
+                        onDismiss = { activeIntervention = null }
+                    )
+                    InterventionStage.FULL_BREAK -> FullBreakScreen(
+                        modifier = Modifier.weight(1f),
+                        presentation = intervention,
+                        onSnooze = {
+                            val scheduled = SessionAlertNotifier.scheduleSnooze(
+                                context,
+                                intervention.stage,
+                                intervention.testPreview
+                            )
+                            if (scheduled) Toast.makeText(
+                                context,
+                                "Snoozed for about 5 minutes. Android may delay delivery.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            scheduled
+                        },
+                        onDismiss = { activeIntervention = null }
+                    )
+                }
+            } else when (selectedNav) {
                 1 -> if (showEditBudgets) {
                     EditBudgetsScreen(
                         modifier = Modifier.weight(1f),
@@ -314,6 +384,21 @@ internal fun Dashboard() {
                     onMonitoredAppsChange = { keys ->
                         monitoredAppKeys = keys
                         refreshUsage()
+                    },
+                    onTestIntervention = { stage ->
+                        if (stage == InterventionStage.GENTLE_REMINDER) {
+                            if (!SessionAlertNotifier.showTestGentleReminder(context)) {
+                                Toast.makeText(
+                                    context,
+                                    "Test reminder not delivered. Allow notifications and enable the Session reminders channel.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                Toast.makeText(context, "Test reminder posted.", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            activeIntervention = InterventionPresentation.preview(stage)
+                        }
                     }
                 )
                 else -> HomeDashboardContent(
@@ -337,7 +422,7 @@ internal fun Dashboard() {
                     onTakeBreak = { showBreakIntervention = true }
                 )
             }
-            if (!showEditBudgets) {
+            if (activeIntervention == null && !showEditBudgets) {
                 BottomBar(selectedNav, onSelect = { selectedNav = it })
             }
         }

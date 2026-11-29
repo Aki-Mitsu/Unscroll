@@ -24,6 +24,14 @@ class AlertNotificationReceiver : BroadcastReceiver() {
                 context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
                 AlertPreferences.clearTestReminder(context)
             }
+            ACTION_SHOW_INTERVENTION -> SessionAlertNotifier.showSnoozed(
+                context,
+                intent.getStringExtra(SessionAlertNotifier.EXTRA_INTERVENTION_STAGE),
+                intent.getBooleanExtra(SessionAlertNotifier.EXTRA_TEST_PREVIEW, false)
+            )
+            ACTION_DISMISS_INTERVENTION -> context
+                .getSystemService(NotificationManager::class.java)
+                .cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1))
             else -> showNotification(context)
         }
     }
@@ -32,6 +40,9 @@ class AlertNotificationReceiver : BroadcastReceiver() {
         const val ACTION_SHOW = "app.unscroll.alerts.SHOW_TEST_REMINDER"
         const val ACTION_SNOOZE = "app.unscroll.alerts.SNOOZE_TEST_REMINDER"
         const val ACTION_DISMISS = "app.unscroll.alerts.DISMISS_TEST_REMINDER"
+        const val ACTION_SHOW_INTERVENTION = "app.unscroll.alerts.SHOW_INTERVENTION"
+        const val ACTION_DISMISS_INTERVENTION = "app.unscroll.alerts.DISMISS_INTERVENTION"
+        const val EXTRA_NOTIFICATION_ID = "app.unscroll.alerts.NOTIFICATION_ID"
         private const val CHANNEL_ID = "unscroll_reminders"
         private const val NOTIFICATION_ID = 501
         private const val REQUEST_SHOW = 501

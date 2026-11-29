@@ -40,7 +40,8 @@ internal fun SettingsScreen(
     sessionMinutes: Int,
     onToggleMonitoring: () -> Unit,
     onConfigChange: (DetectionConfig) -> Unit,
-    onMonitoredAppsChange: (Set<String>) -> Unit
+    onMonitoredAppsChange: (Set<String>) -> Unit,
+    onTestIntervention: (app.unscroll.ui.alerts.InterventionStage) -> Unit
 ) {
     val context = LocalContext.current
     var usageAccessGranted by remember { mutableStateOf(false) }
@@ -161,7 +162,11 @@ internal fun SettingsScreen(
         }
 
         AlertPreferencesSection()
-        SettingsAdvancedSection(config = config, onConfigChange = onConfigChange)
+        SettingsAdvancedSection(
+            config = config,
+            onConfigChange = onConfigChange,
+            onTestIntervention = onTestIntervention
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SettingsSectionTitle("About Unscroll")

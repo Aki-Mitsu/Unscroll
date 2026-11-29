@@ -86,3 +86,13 @@ val Typography = Typography(
         letterSpacing = 0.2.sp
     )
 )
+
+// Semantic roles for screen-level text. They alias the existing Material
+// typography so adopting them does not change the current type scale.
+val AppBarTitleStyle = Typography.titleLarge
+val PageHeadingStyle = Typography.headlineMedium
+val SectionHeadingStyle = Typography.titleLarge
+val CardTitleStyle = Typography.titleMedium
+val BodyTextStyle = Typography.bodyMedium
+val SupportingTextStyle = Typography.labelMedium
+val SmallLabelStyle = Typography.labelSmall

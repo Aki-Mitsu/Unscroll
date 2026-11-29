@@ -45,6 +45,21 @@ val OnSuccess = Color(0xFFFFFFFF)
 val SuccessContainer = Color(0xFF7FFC97)
 val OnSuccessContainer = Color(0xFF002109)
 
+// Shared light-surface aliases for screen-level UI. These reuse the established
+// Unscroll palette; screen composables can adopt them incrementally.
+val AppBackground = Canvas
+val CardSurface = Card
+val PrimaryText = Ink
+val SecondaryText = Muted
+val PrimaryActionBlue = Color(0xFF2563EB)
+val PrimaryActionBlueTint = Color(0xFFE8EDFF)
+val PositiveStatus = Teal
+val PositiveStatusTint = GreenContainer
+val WarningStatus = Amber
+val WarningStatusTint = AmberContainer
+val SubtleBorder = Outline.copy(alpha = 0.45f)
+val SubtleDivider = Outline.copy(alpha = 0.30f)
+
 // Dark design-system palette.
 val DarkPrimary = Color(0xFF80D5CB)
 val DarkOnPrimary = Color(0xFF003733)

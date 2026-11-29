@@ -7,7 +7,9 @@ import app.unscroll.ui.theme.Card
 import app.unscroll.ui.theme.Outline
 import app.unscroll.ui.theme.Soft
 import app.unscroll.ui.theme.Track
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,8 +100,7 @@ internal fun AppBudgetCard(
     description: String,
     reading: MonitoredAppUsage?,
     mobileBudget: Int,
-    savedCap: Int,
-    onEdit: () -> Unit
+    savedCap: Int
 ) {
     val usedBytes = reading?.takeIf { it.installed }?.mobileBytes
     val progress = usedBytes?.let { usageProgress(it, mobileBudget) }
@@ -131,7 +135,6 @@ internal fun AppBudgetCard(
                 Text(name, color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(description, color = BudgetMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TextButton(onClick = onEdit) { Text("Edit", color = BudgetBlue, fontWeight = FontWeight.SemiBold) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(status, color = if (progress != null && progress >= 1f) BudgetAmber else BudgetTeal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -146,6 +149,61 @@ internal fun AppBudgetCard(
             Text(remainingLabel(usedBytes, mobileBudget), color = BudgetMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
         Text("Daily mobile budget: $savedCap MB", color = BudgetMuted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+internal fun RefreshUsageAction(refreshing: Boolean, onClick: () -> Unit) {
+    val actionColor = if (refreshing) BudgetMuted else BudgetBlue
+    Row(
+        Modifier.clip(CircleShape)
+            .background(BudgetBlueTint)
+            .border(1.dp, Outline.copy(alpha = 0.5f), CircleShape)
+            .clickable(
+                enabled = !refreshing,
+                onClickLabel = if (refreshing) "Updating usage" else "Refresh usage",
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        RefreshUsageGlyph(actionColor)
+        Text(
+            if (refreshing) "Updating…" else "Refresh",
+            color = actionColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun RefreshUsageGlyph(color: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val stroke = 1.7.dp.toPx()
+        drawArc(
+            color,
+            startAngle = 45f,
+            sweepAngle = 275f,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .18f),
+            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .43f),
+            stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * .83f, size.height * .18f),
+            androidx.compose.ui.geometry.Offset(size.width * .61f, size.height * .21f),
+            stroke,
+            cap = StrokeCap.Round
+        )
     }
 }
 

@@ -10,12 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +43,6 @@ internal fun BudgetsScreen(
     onOpenSettings: () -> Unit,
     onEditBudgets: () -> Unit
 ) {
-    var editingApp by remember { mutableStateOf<EditableAppBudget?>(null) }
     val mobileUsage = usage?.mobileBytesFor(monitoredAppKeys)
     val wifiUsage = usage?.wifiBytesFor(monitoredAppKeys)
     val mobileBudget = monitoredAppKeys.sumOf(config::mobileCapFor)
@@ -130,9 +124,10 @@ internal fun BudgetsScreen(
                         Text("Tracked Platforms", color = BudgetInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("${activeApps.size} monitored apps", color = BudgetMuted, fontSize = 10.sp)
                     }
-                    TextButton(onClick = onRefreshUsage, enabled = !refreshingUsage) {
-                        Text(if (refreshingUsage) "Updating…" else "Refresh")
-                    }
+                    RefreshUsageAction(
+                        refreshing = refreshingUsage,
+                        onClick = onRefreshUsage
+                    )
                 }
                 if (activeApps.isEmpty()) {
                     Text("Enable an app in Settings to see its tracked usage and budget.", color = BudgetMuted, fontSize = 11.sp)
@@ -145,8 +140,7 @@ internal fun BudgetsScreen(
                         description = app.description,
                         reading = usage?.apps?.firstOrNull { it.name == app.name },
                         mobileBudget = config.mobileCapFor(app.key),
-                        savedCap = savedCap,
-                        onEdit = { editingApp = app }
+                        savedCap = savedCap
                     )
                 }
             }
@@ -155,16 +149,5 @@ internal fun BudgetsScreen(
             EditBudgetsPlaceholder(onClick = onEditBudgets)
             BudgetsFooter()
         }
-    }
-
-    editingApp?.let { app ->
-        val savedCap = config.capFor(app.key)
-        BudgetEditDialog(
-            appName = app.name,
-            savedCap = savedCap,
-            onDecrease = { onConfigChange(config.withAppCap(app.key, savedCap - 25)) },
-            onIncrease = { onConfigChange(config.withAppCap(app.key, savedCap + 25)) },
-            onDismiss = { editingApp = null }
-        )
     }
 }

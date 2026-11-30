@@ -40,7 +40,8 @@ internal fun EditBudgetsScreen(
     val combinedMb = draft.totalDailyCapMb
     val canSave = allocations.all {
         it.third in BudgetConfig.MIN_APP_CAP_MB..BudgetConfig.MAX_APP_CAP_MB
-    } && combinedMb == allocations.sumOf { it.third }
+    } && combinedMb == allocations.sumOf { it.third } &&
+        draft.wifiDailyCapMb in BudgetConfig.MIN_WIFI_CAP_MB..BudgetConfig.MAX_WIFI_CAP_MB
 
     Column(modifier.fillMaxSize().background(EditCanvas)) {
         EditBudgetsHeader(onBack = onCancel)
@@ -51,6 +52,10 @@ internal fun EditBudgetsScreen(
         ) {
             ThresholdInfoCard()
             CombinedCapCard(draft, monitoringEnabled)
+            WifiBudgetAllocationCard(
+                valueMb = draft.wifiDailyCapMb,
+                onValueChange = { draft = draft.withWifiCap(it) }
+            )
             allocations.forEach { (key, name, value) ->
                 AppAllocationCard(
                     name = name,

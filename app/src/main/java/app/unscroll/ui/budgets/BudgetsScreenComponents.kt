@@ -54,7 +54,7 @@ private val BudgetAmber = Color(0xFF9A5700)
 internal fun usageProgress(usedBytes: Long, budgetMb: Int): Float =
     (usedBytes.toDouble() / (budgetMb.coerceAtLeast(1) * 1024.0 * 1024.0)).toFloat()
 
-private fun remainingLabel(usedBytes: Long?, budgetMb: Int): String {
+internal fun budgetRemainingLabel(usedBytes: Long?, budgetMb: Int): String {
     if (usedBytes == null) return "Usage unavailable"
     val difference = budgetMb * 1024L * 1024L - usedBytes
     return if (difference >= 0L) "${formatUsage(difference)} remaining"
@@ -133,7 +133,7 @@ internal fun AppBudgetCard(
                 "${if (reading?.installed == false) "—" else usedBytes?.let(::formatUsage) ?: "—"} / ${mobileBudget} MB",
                 color = BudgetInk, style = SupportingTextStyle.copy(fontWeight = FontWeight.Medium)
             )
-            Text(remainingLabel(usedBytes, mobileBudget), color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
+            Text(budgetRemainingLabel(usedBytes, mobileBudget), color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
         }
         Text("Daily mobile budget: $savedCap MB", color = BudgetMuted, style = SmallLabelStyle)
     }

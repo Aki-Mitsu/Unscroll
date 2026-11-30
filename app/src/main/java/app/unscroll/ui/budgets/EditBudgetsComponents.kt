@@ -83,7 +83,7 @@ internal fun ThresholdInfoCard() {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Adjust Daily Data Thresholds", color = BudgetInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Set daily mobile data budgets for TikTok, Instagram, and Facebook. Get an alert as an app approaches or reaches its limit.",
+                "Set per-app mobile data budgets and one combined daily Wi-Fi budget. Get alerts as usage approaches or reaches a limit.",
                 color = EditMuted,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -103,7 +103,7 @@ internal fun CombinedCapCard(config: BudgetConfig, monitoringEnabled: Boolean) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CombinedCapGlyph()
-            Text("Combined Data Cap", color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Text("Combined Cellular Cap", color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
             Surface(
                 color = if (monitoringEnabled) EditMint else EditTrack,
                 shape = CircleShape
@@ -130,7 +130,7 @@ internal fun CombinedCapCard(config: BudgetConfig, monitoringEnabled: Boolean) {
             LegendDot("Facebook", EditAmber)
         }
         Text(
-            "Each allocation is a daily mobile data budget. Wi-Fi usage is tracked separately and has no budget.",
+            "Each platform allocation is a daily mobile budget. The Wi-Fi budget below applies to selected apps combined.",
             color = EditMuted,
             fontSize = 10.sp,
             lineHeight = 14.sp

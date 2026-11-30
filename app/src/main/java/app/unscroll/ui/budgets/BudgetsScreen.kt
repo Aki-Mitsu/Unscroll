@@ -49,6 +49,7 @@ internal fun BudgetsScreen(
     val mobileUsage = usage?.mobileBytesFor(monitoredAppKeys)
     val wifiUsage = usage?.wifiBytesFor(monitoredAppKeys)
     val mobileBudget = monitoredAppKeys.sumOf(config::mobileCapFor)
+    val wifiBudget = config.wifiDailyCapMb
     val activeApps = editableApps.filter { it.key in monitoredAppKeys }
 
     Column(modifier.fillMaxWidth()) {
@@ -63,7 +64,7 @@ internal fun BudgetsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Budgets & Limits", color = BudgetInk, style = PageHeadingStyle)
                 Text(
-                    "Set daily data boundaries for the apps you monitor.",
+                    "Set daily cellular limits per app and a combined Wi-Fi limit.",
                     color = BudgetMuted,
                     style = SupportingTextStyle.copy(lineHeight = 17.sp)
                 )
@@ -90,8 +91,8 @@ internal fun BudgetsScreen(
                     title = "Wi-Fi",
                     icon = "wifi",
                     usedBytes = wifiUsage,
-                    detail = "Tracked separately · no budget",
-                    progress = null,
+                    detail = "${budgetRemainingLabel(wifiUsage, wifiBudget)} · $wifiBudget MB cap",
+                    progress = wifiUsage?.let { usageProgress(it, wifiBudget) },
                     modifier = Modifier.weight(1f)
                 )
             }

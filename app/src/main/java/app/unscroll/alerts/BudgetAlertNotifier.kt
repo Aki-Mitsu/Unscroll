@@ -20,12 +20,15 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Posts once-per-day mobile budget threshold notifications, independently of session alerts.
+ * Posts once-per-day cellular and combined Wi-Fi budget alerts, independently of session alerts.
  */
 internal object BudgetAlertNotifier {
     private const val CHANNEL_ID = "unscroll_budget_alerts"
     private const val PREFERENCES_FILE = "budget_alert_state"
     private const val DAY_KEY = "local_day"
+    private const val WIFI_FLAGS = "wifi_thresholds"
+    private const val WIFI_APPROACHING_ID = 8_010
+    private const val WIFI_REACHED_ID = 8_011
     private const val APPROACHING_FLAG = 1
     private const val REACHED_FLAG = 2
     private const val NOTIFICATION_ID_BASE = 8_000
@@ -57,6 +60,7 @@ internal object BudgetAlertNotifier {
                 .putInt(flagsKey(BudgetConfig.TIKTOK), 0)
                 .putInt(flagsKey(BudgetConfig.INSTAGRAM), 0)
                 .putInt(flagsKey(BudgetConfig.FACEBOOK), 0)
+                .putInt(WIFI_FLAGS, 0)
                 .commit()
             if (!reset) return
         }
@@ -94,6 +98,79 @@ internal object BudgetAlertNotifier {
                 }
             }
         }
+
+        evaluateWifiBudget(context, manager, snapshot, config, preferences)
+    }
+
+    private fun evaluateWifiBudget(
+        context: Context,
+        manager: NotificationManager,
+        snapshot: UsageSnapshot,
+        config: BudgetConfig,
+        preferences: android.content.SharedPreferences
+    ) {
+        val monitoredApps = MonitoredAppsPreferences.enabledKeys(context)
+        if (monitoredApps.isEmpty()) return
+        val wifiUsageBytes = snapshot.wifiBytesFor(monitoredApps)?.takeIf { it >= 0L } ?: return
+        val budgetBytes = config.wifiDailyCapMb.toLong() * BYTES_PER_MEGABYTE
+        if (budgetBytes <= 0L) return
+
+        val usageRatio = wifiUsageBytes.toDouble() / budgetBytes.toDouble()
+        val flags = preferences.getInt(WIFI_FLAGS, 0)
+        if (usageRatio >= 1.0 && (flags and REACHED_FLAG) == 0) {
+            if (postWifiThreshold(context, manager, reached = true)) {
+                preferences.edit()
+                    .putInt(WIFI_FLAGS, flags or APPROACHING_FLAG or REACHED_FLAG)
+                    .commit()
+            }
+        } else if (
+            usageRatio >= APPROACHING_RATIO &&
+            (flags and APPROACHING_FLAG) == 0 &&
+            (flags and REACHED_FLAG) == 0
+        ) {
+            if (postWifiThreshold(context, manager, reached = false)) {
+                preferences.edit()
+                    .putInt(WIFI_FLAGS, flags or APPROACHING_FLAG)
+                    .commit()
+            }
+        }
+    }
+
+    private fun postWifiThreshold(
+        context: Context,
+        manager: NotificationManager,
+        reached: Boolean
+    ): Boolean {
+        if (!canPostNotifications(context, manager)) return false
+        val notificationId = if (reached) WIFI_REACHED_ID else WIFI_APPROACHING_ID
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = if (reached) "Wi-Fi data budget reached" else "Approaching Wi-Fi data budget"
+        val message = if (reached) {
+            "Combined Wi-Fi usage for selected apps has reached its daily limit."
+        } else {
+            "Combined Wi-Fi usage for selected apps is approaching its daily limit."
+        }
+        return runCatching {
+            manager.notify(
+                notificationId,
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setContentIntent(pendingIntent)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .build()
+            )
+            true
+        }.getOrDefault(false)
     }
 
     private fun postThreshold(
@@ -165,10 +242,10 @@ internal object BudgetAlertNotifier {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Mobile data budget alerts",
+                    "Data budget alerts",
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Notifies when a monitored app approaches or reaches its daily mobile data budget"
+                    description = "Notifies when monitored app cellular or combined Wi-Fi usage approaches or reaches its daily budget"
                 }
             )
         }

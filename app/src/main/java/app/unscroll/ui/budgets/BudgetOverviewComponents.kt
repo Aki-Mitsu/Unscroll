@@ -109,7 +109,7 @@ internal fun AggregatedSocialLimitCard(
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("AGGREGATED SOCIAL LIMIT", color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp))
+            Text("AGGREGATED CELLULAR LIMIT", color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp))
             UsageBadge(
                 when {
                     monitoredAppKeys.isEmpty() -> "No apps selected"
@@ -252,7 +252,7 @@ internal fun EditBudgetsPlaceholder(onClick: () -> Unit) {
 @Composable
 internal fun BudgetsFooter() {
     Text(
-        "Budget limits are saved on this device and are informational. Unscroll does not block app access; session-based interventions are not connected to these limits.",
+        "Budgets are saved on this device. With monitoring on, notifications alert you as cellular or Wi-Fi use approaches its limit; Unscroll does not block data use.",
         color = BudgetMuted,
         style = SupportingTextStyle.copy(lineHeight = 14.sp),
         textAlign = TextAlign.Start,

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-labelledby="title">
+  <title id="title">Unscroll hourglass logo</title>
+  <rect x="5" y="5" width="98" height="98" rx="21" fill="#1D4ED8"/>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35 22c0 13 4 23 14 31 3 3 3 5 0 8-10 8-14 18-14 25M73 22c0 13-4 23-14 31-3 3-3 5 0 8 10 8 14 18 14 25" stroke-width="4.5"/>
+    <path d="M31 19h46M31 89h46" stroke-width="6.5"/>
+    <path d="M41 32h26" stroke-width="4.5"/>
+    <path d="M44 39h20" stroke="#BFDBFE" stroke-width="4.2"/>
+    <path d="M47 46h14" stroke="#93C5FD" stroke-width="3.8"/>
+  </g>
+  <g fill="#38BDF8">
+    <circle cx="54" cy="59.8" r="1.8"/>
+    <circle cx="54" cy="65.8" r="1.8"/>
+  </g>
+  <path d="M49 72h10M45 79h18" fill="none" stroke="#38BDF8" stroke-linecap="round" stroke-width="4.5"/>
+</svg>

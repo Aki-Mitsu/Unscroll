@@ -101,8 +101,6 @@ internal fun HomeDashboardContent(
     monitoring: Boolean,
     monitoringStatus: String,
     onToggleMonitoring: () -> Unit,
-    sessionMinutes: Int,
-    sessionActive: Boolean,
     usageMessage: String,
     refreshingUsage: Boolean,
     onRefreshUsage: () -> Unit,
@@ -123,7 +121,7 @@ internal fun HomeDashboardContent(
         DashboardHeroSection(
             monitoring, monitoringStatus, hasUsageAccess, onToggleMonitoring, onOpenSettings
         )
-        EstimatedScrollingCard(sessionMinutes, sessionActive)
+        EstimatedScrollingCard()
         NetworkBudgets(budgetConfig, usageSnapshot, monitoredAppKeys)
         MonitoredApps(
             config = budgetConfig,
@@ -153,7 +151,7 @@ internal fun BreathingPlantGlyph() {
 }
 
 @Composable
-private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) {
+private fun EstimatedScrollingCard() {
     Column(
         Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
             .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
@@ -176,7 +174,6 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
             Canvas(Modifier.size(144.dp)) {
                 val stroke = 13.dp.toPx()
                 drawArc(HomeBlueTint, -90f, 360f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
-                // The arcs are a static visual treatment; no scrolling-time progress is available.
                 drawArc(HomeAmber, -90f, 76f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
                 drawArc(HomeBlue, 2f, 130f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
             }
@@ -188,7 +185,9 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
                 )
                 Text(
                     "N/A",
-                    modifier = Modifier.semantics { contentDescription = "Scrolling-time estimate unavailable" },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Scrolling-time estimate unavailable"
+                    },
                     color = Ink,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
@@ -207,16 +206,6 @@ private fun EstimatedScrollingCard(sessionMinutes: Int, sessionActive: Boolean) 
             style = SupportingTextStyle,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        if (sessionActive) {
-            Surface(color = HomeAmberTint, shape = CircleShape) {
-                Text(
-                    "Network-confirmed session · $sessionMinutes active min",
-                    color = HomeAmber,
-                    style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
-        }
     }
 }
 

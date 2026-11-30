@@ -5,8 +5,6 @@ package app.unscroll.domain.detection
  * A zero delta alone is treated as UNKNOWN because Android may defer updates.
  */
 internal object NetworkActivityRateCalculator {
-    private const val THRESHOLD_BYTES_PER_MINUTE = 200L * 1024L
-
     private data class CounterRate(
         val deltaBytes: Long,
         val startElapsedMillis: Long,
@@ -18,6 +16,7 @@ internal object NetworkActivityRateCalculator {
         baseline: NetworkAppBaseline?,
         snapshot: NetworkActivitySnapshot,
         maxFreshWindowMillis: Long,
+        thresholdBytesPerMinute: Long,
         diagnostic: ((String) -> Unit)? = null
     ): Pair<NetworkActivityClassification, NetworkActiveWindow?> {
         fun unknown(reason: String): Pair<NetworkActivityClassification, NetworkActiveWindow?> {
@@ -62,7 +61,7 @@ internal object NetworkActivityRateCalculator {
             val knownRate = mobile ?: wifi
                 ?: return unknown("no_valid_network_counter")
             val knownRatePerMinute = ratePerMinute(knownRate)
-            if (knownRatePerMinute < THRESHOLD_BYTES_PER_MINUTE) {
+            if (knownRatePerMinute < thresholdBytesPerMinute) {
                 return unknown("one_network_unavailable_known_rate_below_threshold rateKiBPerMin=${knownRatePerMinute / 1024.0}")
             }
             selected = listOf(knownRate)
@@ -73,7 +72,7 @@ internal object NetworkActivityRateCalculator {
         val duration = snapshot.elapsedRealtimeMillis - start
         if (duration <= 0L) return unknown("non_positive_window_duration elapsedMs=$duration")
         val rate = totalBytes.toDouble() * 60_000.0 / duration.toDouble()
-        val classification = if (rate >= THRESHOLD_BYTES_PER_MINUTE) {
+        val classification = if (rate >= thresholdBytesPerMinute) {
             NetworkActivityClassification.ACTIVE
         } else {
             NetworkActivityClassification.INACTIVE
@@ -82,7 +81,7 @@ internal object NetworkActivityRateCalculator {
             "rate app=${app.key} mobileDeltaBytes=${mobile?.deltaBytes ?: "unavailable"} " +
                 "wifiDeltaBytes=${wifi?.deltaBytes ?: "unavailable"} totalBytes=$totalBytes " +
                 "elapsedMs=$duration rateKiBPerMin=${rate / 1024.0} classification=$classification " +
-                "reason=threshold_200KiBPerMin"
+                "thresholdKiBPerMin=${thresholdBytesPerMinute / 1024.0}"
         )
         if (classification != NetworkActivityClassification.ACTIVE) {
             return classification to null

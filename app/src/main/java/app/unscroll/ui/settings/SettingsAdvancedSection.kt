@@ -77,6 +77,20 @@ internal fun SettingsAdvancedSection(
                     onDecrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes - 1)) },
                     onIncrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes + 1)) }
                 )
+                SettingsDivider()
+                SettingsControl(
+                    "Activity threshold",
+                    "Minimum network activity to count as scrolling",
+                    "${config.activityThresholdKbPerMinute} KB/min",
+                    canDecrease = config.activityThresholdKbPerMinute > 50,
+                    canIncrease = config.activityThresholdKbPerMinute < 1_000,
+                    onDecrease = {
+                        onConfigChange(config.copy(activityThresholdKbPerMinute = config.activityThresholdKbPerMinute - 50))
+                    },
+                    onIncrease = {
+                        onConfigChange(config.copy(activityThresholdKbPerMinute = config.activityThresholdKbPerMinute + 50))
+                    }
+                )
             }
             TestNotificationCard()
             InterventionTestControls(onTestIntervention)

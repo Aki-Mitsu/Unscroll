@@ -142,6 +142,7 @@ internal object NetworkActivityLogic {
                 baseline = priorBaselines[activeApp.key],
                 snapshot = snapshot,
                 maxFreshWindowMillis = maxFreshWindowMillis,
+                thresholdBytesPerMinute = config.activityThresholdKbPerMinute.coerceIn(50, 1_000) * 1024L,
                 diagnostic = diagnostic
             )
             classification = result.first

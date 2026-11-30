@@ -38,6 +38,7 @@ internal object ForegroundAppRepository {
     private const val FILE = "foreground_app_state"
     private const val LAST_QUERY = "last_query"
     private const val FOREGROUND_PACKAGE = "foreground_package"
+    private const val FOREGROUND_ACTIVITY = "foreground_activity"
     private const val FOREGROUND_SINCE = "foreground_since"
     private const val MAX_STATE_AGE_MILLIS = 24 * 60 * 60 * 1_000L
     private const val MAX_DIAGNOSTIC_TRANSITIONS = 8
@@ -59,12 +60,15 @@ internal object ForegroundAppRepository {
         val previousQuery = preferences.getLong(LAST_QUERY, 0L)
         val canResumeState = previousQuery in (now - MAX_STATE_AGE_MILLIS)..now
         val begin = if (canResumeState) {
-            maxOf(now - MAX_STATE_AGE_MILLIS, previousQuery - 1_000L)
+            // Re-read a short overlap so delayed UsageEvents from OEM builds are not missed.
+            maxOf(now - MAX_STATE_AGE_MILLIS, previousQuery - 15_000L)
         } else {
             now - MAX_STATE_AGE_MILLIS
         }
         var foregroundPackage =
             if (canResumeState) preferences.getString(FOREGROUND_PACKAGE, null) else null
+        var foregroundActivity =
+            if (canResumeState) preferences.getString(FOREGROUND_ACTIVITY, null) else null
         var foregroundSince =
             if (canResumeState) preferences.getLong(FOREGROUND_SINCE, 0L) else 0L
         var stateSource = if (foregroundPackage != null) "persisted_state" else "no_prior_state"
@@ -106,6 +110,7 @@ internal object ForegroundAppRepository {
                 isResumed(event.eventType) -> {
                     resumedCount += 1
                     foregroundPackage = event.packageName
+                    foregroundActivity = event.className
                     foregroundSince = event.timeStamp
                     stateSource = "resume_event"
                     recordTransition("resumed", foregroundPackage)
@@ -113,8 +118,11 @@ internal object ForegroundAppRepository {
                 isPaused(event.eventType) -> {
                     pausedCount += 1
                     recordTransition("paused", event.packageName)
-                    if (foregroundPackage == event.packageName) {
+                    val sameForegroundActivity = foregroundPackage == event.packageName &&
+                        (foregroundActivity == null || foregroundActivity == event.className)
+                    if (sameForegroundActivity) {
                         foregroundPackage = null
+                        foregroundActivity = null
                         foregroundSince = 0L
                         stateSource = "pause_event"
                     }
@@ -122,6 +130,7 @@ internal object ForegroundAppRepository {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
                     event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
                     foregroundPackage = null
+                    foregroundActivity = null
                     foregroundSince = 0L
                     stateSource = "screen_non_interactive"
                     transitions += "screen_non_interactive"
@@ -130,6 +139,7 @@ internal object ForegroundAppRepository {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     event.eventType == UsageEvents.Event.DEVICE_SHUTDOWN -> {
                     foregroundPackage = null
+                    foregroundActivity = null
                     foregroundSince = 0L
                     stateSource = "device_shutdown"
                     transitions += "device_shutdown"
@@ -138,11 +148,13 @@ internal object ForegroundAppRepository {
             }
         }
 
-        preferences.edit()
+        val editor = preferences.edit()
             .putLong(LAST_QUERY, now)
             .putString(FOREGROUND_PACKAGE, foregroundPackage)
             .putLong(FOREGROUND_SINCE, foregroundSince)
-            .apply()
+        if (foregroundActivity == null) editor.remove(FOREGROUND_ACTIVITY)
+        else editor.putString(FOREGROUND_ACTIVITY, foregroundActivity)
+        editor.apply()
 
         return ForegroundAppSample(
             packageName = foregroundPackage,

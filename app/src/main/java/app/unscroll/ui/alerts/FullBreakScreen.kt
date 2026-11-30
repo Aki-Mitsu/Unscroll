@@ -52,6 +52,7 @@ internal fun FullBreakScreen(
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var endAtMillis by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
+    var showBreakDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(endAtMillis) {
         while (endAtMillis > System.currentTimeMillis()) {
@@ -244,8 +245,7 @@ internal fun FullBreakScreen(
         } else {
             Button(
                 onClick = {
-                    endAtMillis = System.currentTimeMillis() + 10 * 60_000L
-                    nowMillis = System.currentTimeMillis()
+                    showBreakDialog = true
                     message = null
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -298,6 +298,29 @@ internal fun FullBreakScreen(
                 )
             }
         }
+    }
+
+    if (showBreakDialog) {
+        TenMinuteBreakDialog(
+            remainingSeconds = remainingSeconds,
+            breakRunning = breakRunning,
+            breakComplete = breakComplete,
+            onStart = {
+                endAtMillis = System.currentTimeMillis() + 10 * 60_000L
+                nowMillis = System.currentTimeMillis()
+                message = null
+            },
+            onFinish = {
+                endAtMillis = 0L
+                nowMillis = System.currentTimeMillis()
+                showBreakDialog = false
+            },
+            onDone = {
+                endAtMillis = 0L
+                onDismiss()
+            },
+            onDismiss = { showBreakDialog = false }
+        )
     }
 }
 

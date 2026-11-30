@@ -2,9 +2,11 @@ package app.unscroll.ui.alerts
 
 import app.unscroll.ui.theme.Canvas
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Ink
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -45,8 +48,8 @@ import kotlinx.coroutines.delay
 private val AlarmAmber = Color(0xFF8A4B08)
 private val AlarmAmberTint = Color(0xFFFFE1BA)
 private val DurationTint = Color(0xFFFFF4E8)
-private val AlarmBlue = Color(0xFF1554D1)
-private val AlarmBlueTint = Color(0xFFE9EDFF)
+private val AlarmBlue = BreakBlue
+private val AlarmBlueTint = BreakBlueTint
 private val CycleRed = Color(0xFFB42318)
 private val CycleRedTint = Color(0xFFFFE6E4)
 
@@ -87,7 +90,7 @@ internal fun FrictionAlarmScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        StatusHeader(testPreview = presentation.testPreview)
+        StatusHeader(testPreview = presentation.testPreview, guidedDemo = presentation.guidedDemo)
 
         Column(
             Modifier.fillMaxWidth()
@@ -109,7 +112,8 @@ internal fun FrictionAlarmScreen(
 
             AppIdentity(
                 appName = presentation.appName ?: "Monitored app",
-                testPreview = presentation.testPreview
+                testPreview = presentation.testPreview,
+                guidedDemo = presentation.guidedDemo
             )
 
             Column(
@@ -120,11 +124,13 @@ internal fun FrictionAlarmScreen(
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text(
-                    if (presentation.testPreview) "SELECTED PREVIEW DURATION"
-                    else "CONFIRMED ACTIVE DURATION",
+                    when {
+                        presentation.guidedDemo -> "SIMULATED SESSION DURATION"
+                        presentation.testPreview -> "SELECTED PREVIEW DURATION"
+                        else -> "CONFIRMED ACTIVE DURATION"
+                    },
                     color = AlarmAmber,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+                    style = InterventionMetricLabelStyle
                 )
                 Text(
                     duration,
@@ -133,9 +139,11 @@ internal fun FrictionAlarmScreen(
                     lineHeight = 44.sp,
                     fontWeight = FontWeight.Bold
                 )
-                if (presentation.testPreview) {
+                if (presentation.testPreview || presentation.guidedDemo) {
                     Text(
-                        "This is the selected test stage, not a measured scrolling session.",
+                        if (presentation.guidedDemo) {
+                            "Simulated duration for the Guided Demo; this is not a detected session."
+                        } else "This is the selected test stage, not a measured scrolling session.",
                         color = Muted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
@@ -152,11 +160,15 @@ internal fun FrictionAlarmScreen(
                 ) {
                     DataMark()
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Network usage", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Network usage",
+                            color = Ink,
+                            style = InterventionMetricLabelStyle
+                        )
                         Text(
                             presentation.networkBytes?.let(::formatBytes) ?: "Not measured",
                             color = Muted,
-                            fontSize = 11.sp
+                            style = InterventionMetricDetailStyle.copy(fontSize = 11.sp, lineHeight = 14.sp)
                         )
                     }
                 }
@@ -164,14 +176,20 @@ internal fun FrictionAlarmScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    if (presentation.testPreview) "Friction Alarm Preview" else "Sustained Scrolling Detected",
+                    when {
+                        presentation.guidedDemo -> "Guided Demo · Friction Alarm"
+                        presentation.testPreview -> "Friction Alarm Preview"
+                        else -> "Sustained Scrolling Detected"
+                    },
                     color = Ink,
                     fontSize = 20.sp,
                     lineHeight = 25.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    if (presentation.testPreview) {
+                    if (presentation.guidedDemo) {
+                        "This is a guided demonstration using simulated session details, not a real detection."
+                    } else if (presentation.testPreview) {
                         "Preview this 25-minute intervention. No real scrolling session was detected."
                     } else {
                         "Unscroll reached the friction-alarm stage. Take a short pause or choose when to continue."
@@ -190,31 +208,29 @@ internal fun FrictionAlarmScreen(
 
             Button(
                 onClick = { message = null; onTakePause() },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AlarmBlue,
                     contentColor = Color.White
                 )
             ) {
-                Text(
-                    "Take a 5-Min Pause Now",
-                    Modifier.padding(vertical = 7.dp),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("Take a 5-Min Pause Now", style = InterventionPrimaryButtonTextStyle)
             }
 
-            OutlinedButton(
+            Button(
                 onClick = {
                     if (onSnooze()) onDismiss()
                     else message = "Couldn't schedule the reminder. Check notification access and try again."
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = AlarmBlue)
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.SecondaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AlarmBlueTint,
+                    contentColor = AlarmBlue
+                )
             ) {
-                Text("Snooze Alarm (5 mins)", Modifier.padding(vertical = 5.dp), fontWeight = FontWeight.SemiBold)
+                Text("Snooze Alarm (5 mins)", style = InterventionSecondaryButtonTextStyle)
             }
 
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
@@ -226,7 +242,9 @@ internal fun FrictionAlarmScreen(
             }
 
             Text(
-                message ?: if (presentation.testPreview) {
+                message ?: if (presentation.guidedDemo) {
+                    "DEMO ONLY · No real session, usage record, or intervention stage was changed."
+                } else if (presentation.testPreview) {
                     "This preview does not change session tracking or intervention stages."
                 } else {
                     "Dismissing closes this screen; monitoring continues according to your settings."
@@ -242,7 +260,7 @@ internal fun FrictionAlarmScreen(
 }
 
 @Composable
-private fun StatusHeader(testPreview: Boolean) {
+private fun StatusHeader(testPreview: Boolean, guidedDemo: Boolean) {
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -258,7 +276,11 @@ private fun StatusHeader(testPreview: Boolean) {
             Text("!", color = AlarmAmber, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(
-            if (testPreview) "Stage 2 Preview" else "Stage 2 Intervention Active",
+            when {
+                guidedDemo -> "Guided Demo · Stage 2"
+                testPreview -> "Stage 2 Preview"
+                else -> "Stage 2 Intervention Active"
+            },
             Modifier.weight(1f),
             color = AlarmAmber,
             fontSize = 12.sp,
@@ -266,7 +288,7 @@ private fun StatusHeader(testPreview: Boolean) {
         )
         Surface(color = Color(0xFFFFCF91), shape = CircleShape) {
             Text(
-                "Elevated Urgency",
+                if (guidedDemo) "DEMO" else "Elevated Urgency",
                 Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                 color = AlarmAmber,
                 fontSize = 9.sp,
@@ -277,33 +299,28 @@ private fun StatusHeader(testPreview: Boolean) {
 }
 
 @Composable
-private fun AppIdentity(appName: String, testPreview: Boolean) {
+private fun AppIdentity(appName: String, testPreview: Boolean, guidedDemo: Boolean) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(AlarmBlueTint),
-            contentAlignment = Alignment.Center
-        ) {
-            // Neutral app mark: production callers do not currently provide an app package/icon.
-            Box(Modifier.size(23.dp).clip(CircleShape).border(2.dp, AlarmBlue, CircleShape)) {
-                Box(
-                    Modifier.align(Alignment.Center).size(7.dp)
-                        .clip(CircleShape).background(AlarmBlue)
-                )
-            }
-        }
+        AppMark()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(appName, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(appName, color = Ink, style = CardTitleStyle.copy(fontWeight = FontWeight.Bold))
             Text(
-                if (testPreview) "Example identity · preview only" else "Sustained scrolling session",
+                when {
+                    guidedDemo -> "Simulated app identity · demo only"
+                    testPreview -> "Example identity · preview only"
+                    else -> "Sustained scrolling session"
+                },
                 color = Muted,
-                fontSize = 11.sp
+                style = InterventionIdentitySubtitleStyle
             )
         }
-        if (testPreview) {
+        if (guidedDemo) {
+            Pill("DEMO", AlarmBlueTint, AlarmBlue)
+        } else if (testPreview) {
             Pill("PREVIEW", CycleRedTint, CycleRed)
         }
     }
@@ -355,13 +372,13 @@ private fun SomaticReset(
         }
         OutlinedButton(
             onClick = onToggle,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(11.dp),
+            modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.SecondaryButtonHeight),
+            shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = AlarmBlue)
         ) {
             Text(
                 if (breathing) "Stop breathing guide" else "Start breathing guide",
-                fontWeight = FontWeight.SemiBold
+                style = InterventionSecondaryButtonTextStyle
             )
         }
     }

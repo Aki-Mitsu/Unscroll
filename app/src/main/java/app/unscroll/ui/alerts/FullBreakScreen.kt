@@ -2,8 +2,10 @@ package app.unscroll.ui.alerts
 
 import app.unscroll.ui.theme.Canvas
 import app.unscroll.ui.theme.Card
+import app.unscroll.ui.theme.CardTitleStyle
 import app.unscroll.ui.theme.Muted
 import app.unscroll.ui.theme.Outline
+import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +78,7 @@ internal fun FullBreakScreen(
     ) {
         BreakHeader(
             testPreview = presentation.testPreview,
+            guidedDemo = presentation.guidedDemo,
             onDismiss = onDismiss
         )
 
@@ -87,7 +89,11 @@ internal fun FullBreakScreen(
         ) {
             BreakIllustration()
             LabelPill(
-                if (presentation.testPreview) "35 MIN PREVIEW" else "35 MIN DETECTED",
+                when {
+                    presentation.guidedDemo -> "35 MIN DEMO"
+                    presentation.testPreview -> "35 MIN PREVIEW"
+                    else -> "35 MIN DETECTED"
+                },
                 Color.White,
                 BreakBlue
             )
@@ -104,7 +110,9 @@ internal fun FullBreakScreen(
                 textAlign = TextAlign.Center
             )
             Text(
-                if (presentation.testPreview) {
+                if (presentation.guidedDemo) {
+                    "Guided demonstration only. This simulated session was not detected from device activity."
+                } else if (presentation.testPreview) {
                     "This is a manual preview, not a detected session. Take a moment for your eyes, posture, and attention."
                 } else {
                     "Unscroll reached the full-break stage. Take an intentional pause before returning to your app."
@@ -135,12 +143,19 @@ internal fun FullBreakScreen(
             ) {
                 AppMark()
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(appLabel, color = BreakNavy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        if (presentation.testPreview) "Example identity · preview only"
-                        else "Intervention opened from Unscroll",
+                        appLabel,
+                        color = BreakNavy,
+                        style = CardTitleStyle.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        when {
+                            presentation.guidedDemo -> "Simulated app identity · demo only"
+                            presentation.testPreview -> "Example identity · preview only"
+                            else -> "Intervention opened from Unscroll"
+                        },
                         color = Muted,
-                        fontSize = 10.sp
+                        style = InterventionIdentitySubtitleStyle
                     )
                 }
                 LabelPill("LEVEL 3 · BREAK", BreakTealTint, BreakTeal)
@@ -151,14 +166,18 @@ internal fun FullBreakScreen(
                     modifier = Modifier.weight(1f),
                     title = "Session duration",
                     value = durationLabel,
-                    detail = if (presentation.testPreview) "Selected test stage" else "Confirmed active time"
+                    detail = when {
+                        presentation.guidedDemo -> "Simulated demo stage"
+                        presentation.testPreview -> "Selected test stage"
+                        else -> "Confirmed active time"
+                    }
                 )
                 MetricCard(
                     modifier = Modifier.weight(1f),
                     title = "Network usage",
                     value = presentation.networkBytes?.let(::formatBytes) ?: "Not measured",
                     detail = if (presentation.networkBytes == null) {
-                        if (presentation.testPreview) "Unavailable in this preview" else "No current reading"
+                        if (presentation.testPreview || presentation.guidedDemo) "Unavailable in this demo" else "No current reading"
                     } else "Reading provided"
                 )
             }
@@ -189,8 +208,8 @@ internal fun FullBreakScreen(
                         .background(BreakLine)
                 )
                 Text(
-                    if (presentation.testPreview) {
-                        "Daily balance is unavailable in this test presentation."
+                    if (presentation.testPreview || presentation.guidedDemo) {
+                        "Daily balance is unavailable in this demo presentation."
                     } else {
                         "Daily balance data is not available."
                     },
@@ -227,20 +246,20 @@ internal fun FullBreakScreen(
             )
             Button(
                 onClick = { endAtMillis = 0L },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                 colors = ButtonDefaults.buttonColors(containerColor = BreakBlue)
             ) {
-                Text("Finish break", Modifier.padding(vertical = 6.dp))
+                Text("Finish break", style = InterventionPrimaryButtonTextStyle)
             }
         } else if (breakComplete) {
             Button(
                 onClick = { endAtMillis = 0L; onDismiss() },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                 colors = ButtonDefaults.buttonColors(containerColor = BreakBlue)
             ) {
-                Text("Done", Modifier.padding(vertical = 6.dp))
+                Text("Done", style = InterventionPrimaryButtonTextStyle)
             }
         } else {
             Button(
@@ -248,30 +267,25 @@ internal fun FullBreakScreen(
                     showBreakDialog = true
                     message = null
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                 colors = ButtonDefaults.buttonColors(containerColor = BreakBlue)
             ) {
-                Text(
-                    "Take a 10-Minute Break",
-                    Modifier.padding(vertical = 7.dp),
-                    fontWeight = FontWeight.Bold
-                )
+                Text("Take a 10-Minute Break", style = InterventionPrimaryButtonTextStyle)
             }
-            OutlinedButton(
+            Button(
                 onClick = {
                     if (onSnooze()) onDismiss()
                     else message = "Couldn't schedule the reminder. Check notification access and try again."
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = BreakBlue)
-            ) {
-                Text(
-                    "Snooze Prompt (5 mins)",
-                    Modifier.padding(vertical = 5.dp),
-                    fontWeight = FontWeight.SemiBold
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.SecondaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BreakBlueTint,
+                    contentColor = BreakBlue
                 )
+            ) {
+                Text("Snooze Prompt (5 mins)", style = InterventionSecondaryButtonTextStyle)
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text("Dismiss & Continue Using $appLabel", color = BreakNavy)
@@ -286,7 +300,9 @@ internal fun FullBreakScreen(
             ) {
                 Text("✓", color = BreakTeal, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    message ?: if (presentation.testPreview) {
+                    message ?: if (presentation.guidedDemo) {
+                        "DEMO ONLY · No actual session, usage record, or intervention stage was changed."
+                    } else if (presentation.testPreview) {
                         "Manual preview only. No overlay permission is used, and Unscroll never closes other apps."
                     } else {
                         "Opened from an Android notification. Unscroll does not use an overlay or forcibly close apps."

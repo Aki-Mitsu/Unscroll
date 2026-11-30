@@ -62,10 +62,5 @@ internal fun AboutUnscrollCard(version: String) {
 
 @Composable
 private fun AboutAppMark() {
-    Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(UnscrollDimensions.HeaderBrandCornerRadius)).background(AboutBlue),
-        contentAlignment = Alignment.Center
-    ) {
-        SettingsGlyph("brand", Color.White, Modifier.size(24.dp))
-    }
+    SettingsAppMark(40.dp)
 }

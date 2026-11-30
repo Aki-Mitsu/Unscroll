@@ -1,8 +1,10 @@
 package app.unscroll.ui.settings
 
+import app.unscroll.R
 import app.unscroll.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -70,13 +73,11 @@ internal fun SettingsHeader(versionLabel: String = "Settings & Preferences") {
 
 @Composable
 internal fun SettingsAppMark(size: androidx.compose.ui.unit.Dp = UnscrollDimensions.HeaderBrandMarkSize) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(UnscrollDimensions.HeaderBrandCornerRadius))
-            .background(SettingsBlue),
-        contentAlignment = Alignment.Center
-    ) {
-        SettingsGlyph("brand", Color.White, Modifier.size(size * .58f))
-    }
+    Image(
+        painter = painterResource(R.drawable.unscroll_launcher),
+        contentDescription = "Unscroll logo",
+        modifier = Modifier.size(size)
+    )
 }
 
 @Composable

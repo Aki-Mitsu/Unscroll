@@ -120,7 +120,7 @@ internal fun MonitoredApps(
                 CombinedNetworkBudgetSummary(
                     title = "Combined Wi-Fi budget",
                     usedBytes = combinedWifiBytes,
-                    capMb = config.wifiDailyCapMb
+                    capMb = monitoredAppKeys.sumOf(config::wifiCapFor)
                 )
         }
         if (selectedTargets.isEmpty()) {
@@ -138,7 +138,7 @@ internal fun MonitoredApps(
                 target = target,
                 reading = reading,
                 mobileCapMb = config.mobileCapFor(target.key),
-                wifiCapMb = config.wifiDailyCapMb,
+                wifiCapMb = config.wifiCapFor(target.key),
                 filter = filter
             )
         }
@@ -189,6 +189,8 @@ private fun AppDetailCard(
     val mobileRemaining = mobileBytes?.let { (capBytes - it).coerceAtLeast(0L) }
     val mobileExceeded = mobileBytes?.let { (it - capBytes).coerceAtLeast(0L) }
     val wifiCapBytes = wifiCapMb.coerceAtLeast(0) * 1024L * 1024L
+    val wifiRemaining = wifiBytes?.let { (wifiCapBytes - it).coerceAtLeast(0L) }
+    val wifiExceeded = wifiBytes?.let { (it - wifiCapBytes).coerceAtLeast(0L) }
     val progress = when {
         filter == 0 && mobileBytes != null && mobileCapMb > 0 ->
             (mobileBytes.toDouble() / capBytes).toFloat()
@@ -207,7 +209,9 @@ private fun AppDetailCard(
         reading == null -> "Usage unavailable"
         reading.installed == false -> "Not installed"
         filter == 1 && wifiBytes == null -> "Wi-Fi usage unavailable"
-        filter == 1 -> "Included in combined Wi-Fi budget"
+        filter == 1 && wifiExceeded != null && wifiExceeded > 0L ->
+            "Wi-Fi left 0 MB · ${formatUsage(wifiExceeded)} over"
+        filter == 1 -> "Wi-Fi left ${wifiRemaining?.let(::formatUsage) ?: "—"}"
         mobileBytes == null -> "Mobile usage unavailable"
         mobileExceeded != null && mobileExceeded > 0L ->
             "Mobile left 0 MB · ${formatUsage(mobileExceeded)} over"
@@ -260,7 +264,7 @@ private fun AppDetailCard(
             )
         }
         Text(
-            if (filter == 1) "Share of combined Wi-Fi limit · $wifiCapMb MB/day"
+            if (filter == 1) "Daily Wi-Fi budget: $wifiCapMb MB"
             else "Daily mobile budget: $mobileCapMb MB",
             color = Muted,
             style = SmallLabelStyle

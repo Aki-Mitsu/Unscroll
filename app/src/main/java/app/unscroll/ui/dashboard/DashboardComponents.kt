@@ -44,7 +44,7 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
     val mobileBytes = snapshot?.mobileBytesFor(monitoredAppKeys)
     val wifiBytes = snapshot?.wifiBytesFor(monitoredAppKeys)
     val mobileCap = monitoredAppKeys.sumOf(config::mobileCapFor)
-    val wifiCap = config.wifiDailyCapMb
+    val wifiCap = monitoredAppKeys.sumOf(config::wifiCapFor)
     val mobileCapBytes = mobileCap * 1024L * 1024L
     val mobileProgress = mobileBytes?.takeIf { mobileCap > 0 }?.let {
         (it.toDouble() / mobileCapBytes).toFloat()

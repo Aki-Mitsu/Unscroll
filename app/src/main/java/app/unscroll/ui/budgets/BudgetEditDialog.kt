@@ -1,6 +1,8 @@
 package app.unscroll.ui.budgets
 
 import app.unscroll.ui.theme.Track
+import app.unscroll.ui.theme.PrimaryActionBlue
+import app.unscroll.ui.dashboard.HomeBlueTint
 import app.unscroll.domain.budgets.BudgetConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,13 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val EditBlue = Color(0xFF2563EB)
-private val EditBlueTint = Color(0xFFE6EBFF)
+private val EditBlue = PrimaryActionBlue
+private val EditBlueTint = HomeBlueTint
 
 @Composable
 internal fun BudgetEditDialog(

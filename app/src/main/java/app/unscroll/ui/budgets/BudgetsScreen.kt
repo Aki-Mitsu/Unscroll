@@ -41,7 +41,9 @@ internal fun BudgetsScreen(
     usage: UsageSnapshot?,
     refreshingUsage: Boolean,
     monitoringEnabled: Boolean,
-    monitoringStatus: String,
+    budgetUpdatedAtMillis: Long?,
+    selectedNetwork: BudgetNetworkType,
+    onNetworkSelected: (BudgetNetworkType) -> Unit,
     onRefreshUsage: () -> Unit,
     onOpenSettings: () -> Unit,
     onEditBudgets: () -> Unit
@@ -49,7 +51,7 @@ internal fun BudgetsScreen(
     val mobileUsage = usage?.mobileBytesFor(monitoredAppKeys)
     val wifiUsage = usage?.wifiBytesFor(monitoredAppKeys)
     val mobileBudget = monitoredAppKeys.sumOf(config::mobileCapFor)
-    val wifiBudget = config.wifiDailyCapMb
+    val wifiBudget = monitoredAppKeys.sumOf(config::wifiCapFor)
     val activeApps = editableApps.filter { it.key in monitoredAppKeys }
 
     Column(modifier.fillMaxWidth()) {
@@ -59,21 +61,32 @@ internal fun BudgetsScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            MonitoringStatusBanner(monitoringEnabled, monitoringStatus)
-
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Budgets & Limits", color = BudgetInk, style = PageHeadingStyle)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Budgets & Limits",
+                        color = BudgetInk,
+                        style = PageHeadingStyle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MonitoringStatusBanner(monitoringEnabled)
+                }
                 Text(
-                    "Set daily cellular limits per app and a combined Wi-Fi limit.",
+                    "Set daily limits for each app on cellular and Wi-Fi.",
                     color = BudgetMuted,
                     style = SupportingTextStyle.copy(lineHeight = 17.sp)
                 )
-                usage?.sampledAtMillis?.takeIf { it > 0L }?.let { sampledAt ->
+                budgetUpdatedAtMillis?.let { updatedAt ->
                     Text(
                         java.text.SimpleDateFormat("'Updated 'h:mm a", java.util.Locale.getDefault())
-                            .format(java.util.Date(sampledAt)),
+                            .format(java.util.Date(updatedAt)),
                         color = BudgetMuted,
-                        style = SmallLabelStyle
+                        style = SmallLabelStyle,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -83,7 +96,7 @@ internal fun BudgetsScreen(
                     title = "Cellular",
                     icon = "cellular",
                     usedBytes = mobileUsage,
-                    detail = "Daily cap · $mobileBudget MB",
+                    detail = "${budgetRemainingLabel(mobileUsage, mobileBudget)} · $mobileBudget MB capacity",
                     progress = mobileUsage?.let { usageProgress(it, mobileBudget) },
                     modifier = Modifier.weight(1f)
                 )
@@ -91,7 +104,7 @@ internal fun BudgetsScreen(
                     title = "Wi-Fi",
                     icon = "wifi",
                     usedBytes = wifiUsage,
-                    detail = "${budgetRemainingLabel(wifiUsage, wifiBudget)} · $wifiBudget MB cap",
+                    detail = "${budgetRemainingLabel(wifiUsage, wifiBudget)} · $wifiBudget MB capacity",
                     progress = wifiUsage?.let { usageProgress(it, wifiBudget) },
                     modifier = Modifier.weight(1f)
                 )
@@ -115,7 +128,8 @@ internal fun BudgetsScreen(
                 )
             }
 
-            AggregatedSocialLimitCard(config, usage, monitoredAppKeys)
+            BudgetNetworkSelector(selectedNetwork, onNetworkSelected)
+            AggregatedSocialLimitCard(config, usage, monitoredAppKeys, selectedNetwork)
 
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(
@@ -142,7 +156,9 @@ internal fun BudgetsScreen(
                         appKey = app.key,
                         description = app.description,
                         reading = usage?.apps?.firstOrNull { it.name == app.name },
+                        networkType = selectedNetwork,
                         mobileBudget = config.mobileCapFor(app.key),
+                        wifiBudget = config.wifiCapFor(app.key),
                         savedCap = savedCap
                     )
                 }

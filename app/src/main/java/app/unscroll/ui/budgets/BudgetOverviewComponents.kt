@@ -43,11 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val OverviewBlue = Color(0xFF2563EB)
-private val OverviewBlueTint = Color(0xFFE6EBFF)
-private val OverviewTeal = Color(0xFF006B5F)
-private val OverviewAmber = Color(0xFF9A5700)
-private val OverviewAmberTint = Color(0xFFFFEEDB)
+private val OverviewBlue = app.unscroll.ui.theme.PrimaryActionBlue
+private val OverviewBlueTint = app.unscroll.ui.dashboard.HomeBlueTint
+private val OverviewTeal = app.unscroll.ui.theme.Teal
+private val OverviewAmber = app.unscroll.ui.dashboard.HomeAmber
+private val OverviewAmberTint = app.unscroll.ui.dashboard.HomeAmberTint
 
 private data class PlatformAllocation(
     val name: String,
@@ -56,19 +56,31 @@ private data class PlatformAllocation(
 )
 
 private val platformAllocations = listOf(
-    PlatformAllocation("TikTok", BudgetConfig.TIKTOK, Color(0xFF9A5700)),
-    PlatformAllocation("Instagram", BudgetConfig.INSTAGRAM, Color(0xFF006B5F)),
-    PlatformAllocation("Facebook", BudgetConfig.FACEBOOK, Color(0xFF39CFC0))
+    PlatformAllocation("TikTok", BudgetConfig.TIKTOK, app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.TIKTOK)),
+    PlatformAllocation("Instagram", BudgetConfig.INSTAGRAM, app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.INSTAGRAM)),
+    PlatformAllocation("Facebook", BudgetConfig.FACEBOOK, app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.FACEBOOK))
 )
+
+internal enum class BudgetNetworkType { CELLULAR, WIFI }
 
 @Composable
 internal fun AggregatedSocialLimitCard(
     config: BudgetConfig,
     usage: UsageSnapshot?,
-    monitoredAppKeys: Set<String>
+    monitoredAppKeys: Set<String>,
+    networkType: BudgetNetworkType?
 ) {
     val selectedPlatforms = platformAllocations.filter { it.key in monitoredAppKeys }
-    val totalCapMb = monitoredAppKeys.sumOf(config::mobileCapFor)
+    val networkLabel = when (networkType) {
+        BudgetNetworkType.CELLULAR -> "Cellular"
+        BudgetNetworkType.WIFI -> "Wi-Fi"
+        null -> "Network"
+    }
+    val totalCapMb = when (networkType) {
+        BudgetNetworkType.CELLULAR -> monitoredAppKeys.sumOf(config::mobileCapFor)
+        BudgetNetworkType.WIFI -> monitoredAppKeys.sumOf(config::wifiCapFor)
+        null -> 0
+    }
     val totalCapBytes = totalCapMb.toLong() * 1024L * 1024L
     val readings = selectedPlatforms.map { platform ->
         platform to usage?.apps?.firstOrNull { it.name == platform.name }
@@ -77,11 +89,18 @@ internal fun AggregatedSocialLimitCard(
         when {
             reading == null -> null
             !reading.installed -> 0L
-            else -> reading.mobileBytes
+            networkType == BudgetNetworkType.WIFI -> reading.wifiBytes
+            networkType == BudgetNetworkType.CELLULAR -> reading.mobileBytes
+            else -> null
         }
     }
-    val usedBytes = usage?.mobileBytesFor(monitoredAppKeys)
-    val available = monitoredAppKeys.isNotEmpty() && usedBytes != null && platformBytes.all { it != null }
+    val usedBytes = when (networkType) {
+        BudgetNetworkType.CELLULAR -> usage?.mobileBytesFor(monitoredAppKeys)
+        BudgetNetworkType.WIFI -> usage?.wifiBytesFor(monitoredAppKeys)
+        null -> null
+    }
+    val available = networkType != null && monitoredAppKeys.isNotEmpty() &&
+        usedBytes != null && platformBytes.all { it != null }
     val progress = if (usedBytes != null && totalCapBytes > 0L) {
         (usedBytes.toDouble() / totalCapBytes).toFloat()
     } else null
@@ -109,9 +128,10 @@ internal fun AggregatedSocialLimitCard(
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("AGGREGATED CELLULAR LIMIT", color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp))
+            Text("AGGREGATED ${networkLabel.uppercase()} LIMIT", color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp))
             UsageBadge(
                 when {
+                    networkType == null -> "No connection"
                     monitoredAppKeys.isEmpty() -> "No apps selected"
                     progress == null -> "Usage unavailable"
                     else -> "${(progress * 100).toInt()}% consumed"
@@ -121,9 +141,13 @@ internal fun AggregatedSocialLimitCard(
             )
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(usedBytes?.let(::formatUsage) ?: "—", color = BudgetInk, fontSize = 29.sp, fontWeight = FontWeight.Bold, lineHeight = 33.sp)
+            Text(if (networkType == null) "—" else usedBytes?.let(::formatUsage) ?: "—", color = BudgetInk, fontSize = 29.sp, fontWeight = FontWeight.Bold, lineHeight = 33.sp)
             Text(
-                if (monitoredAppKeys.isEmpty()) "Enable apps in Settings" else "of $totalCapMb MB allocated",
+                when {
+                    networkType == null -> "Connect to view usage"
+                    monitoredAppKeys.isEmpty() -> "Enable apps in Settings"
+                    else -> "of $totalCapMb MB capacity"
+                },
                 color = BudgetMuted,
                 style = SupportingTextStyle,
                 modifier = Modifier.padding(bottom = 3.dp)
@@ -131,8 +155,11 @@ internal fun AggregatedSocialLimitCard(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (monitoredAppKeys.isEmpty()) "Turn on an app to see its mobile usage."
-                else "Mobile data across selected apps",
+                when {
+                    networkType == null -> "Connect to Wi-Fi or cellular to view its limit."
+                    monitoredAppKeys.isEmpty() -> "Turn on an app to see its $networkLabel usage."
+                    else -> "$networkLabel data across selected apps"
+                },
                 color = BudgetMuted,
                 style = SupportingTextStyle,
                 modifier = Modifier.weight(1f),
@@ -252,7 +279,7 @@ internal fun EditBudgetsPlaceholder(onClick: () -> Unit) {
 @Composable
 internal fun BudgetsFooter() {
     Text(
-        "Budgets are saved on this device. With monitoring on, notifications alert you as cellular or Wi-Fi use approaches its limit; Unscroll does not block data use.",
+        "Budgets are saved on this device. With monitoring on, notifications alert you as each app's cellular or Wi-Fi use approaches its limit; Unscroll does not block data use.",
         color = BudgetMuted,
         style = SupportingTextStyle.copy(lineHeight = 14.sp),
         textAlign = TextAlign.Start,

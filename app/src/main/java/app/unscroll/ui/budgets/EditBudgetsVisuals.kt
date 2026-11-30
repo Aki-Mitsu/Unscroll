@@ -29,11 +29,10 @@ import androidx.compose.ui.unit.sp
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.settings.SettingsAppGlyph
 import app.unscroll.ui.theme.UnscrollDimensions
-private val GlyphInk = Color(0xFF10182B)
-private val GlyphBlue = Color(0xFF064BCB)
-private val GlyphTeal = Color(0xFF006B5F)
-private val GlyphMuted = Color(0xFF535B70)
-private val GlyphTint = Color(0xFFE7EAFE)
+private val GlyphInk = app.unscroll.ui.theme.Ink
+private val GlyphBlue = app.unscroll.ui.theme.PrimaryActionBlue
+private val GlyphTeal = app.unscroll.ui.theme.Teal
+private val GlyphMuted = app.unscroll.ui.theme.Muted
 
 @Composable
 internal fun EditBackGlyph() {
@@ -77,9 +76,9 @@ internal fun CombinedCapGlyph() {
 internal fun AllocationHintGlyph() {
     Canvas(Modifier.size(15.dp)) {
         val stroke = 1.5.dp.toPx()
-        drawCircle(Color(0xFF8D4C08), radius = size.minDimension * .42f, style = Stroke(stroke))
-        drawLine(Color(0xFF8D4C08), Offset(size.width * .5f, size.height * .27f), Offset(size.width * .5f, size.height * .53f), stroke, cap = StrokeCap.Round)
-        drawLine(Color(0xFF8D4C08), Offset(size.width * .5f, size.height * .53f), Offset(size.width * .68f, size.height * .65f), stroke, cap = StrokeCap.Round)
+        drawCircle(app.unscroll.ui.dashboard.HomeAmber, radius = size.minDimension * .42f, style = Stroke(stroke))
+        drawLine(app.unscroll.ui.dashboard.HomeAmber, Offset(size.width * .5f, size.height * .27f), Offset(size.width * .5f, size.height * .53f), stroke, cap = StrokeCap.Round)
+        drawLine(app.unscroll.ui.dashboard.HomeAmber, Offset(size.width * .5f, size.height * .53f), Offset(size.width * .68f, size.height * .65f), stroke, cap = StrokeCap.Round)
     }
 }
 
@@ -99,13 +98,9 @@ internal fun EditPlatformIcon(name: String, modifier: Modifier = Modifier) {
         "Instagram" -> BudgetConfig.INSTAGRAM
         else -> BudgetConfig.FACEBOOK
     }
-    val tint = when (name) {
-        "Instagram" -> Color(0xFFC13584)
-        "Facebook" -> Color(0xFF0866FF)
-        else -> GlyphInk
-    }
+    val tint = app.unscroll.ui.dashboard.monitoredAppAccent(key)
     Box(
-        modifier.clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(GlyphTint),
+        modifier.clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center
     ) {
         SettingsAppGlyph(
@@ -118,9 +113,21 @@ internal fun EditPlatformIcon(name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SegmentedAllocationBar(config: BudgetConfig) {
-    val values = listOf(config.tiktokDailyMb, config.instagramDailyMb, config.facebookDailyMb)
-    val colors = listOf(GlyphBlue, Color(0xFF12BFAE), Color(0xFFFFB84D))
+internal fun SegmentedAllocationBar(
+    config: BudgetConfig,
+    networkType: BudgetNetworkType = BudgetNetworkType.CELLULAR
+) {
+    val values = if (networkType == BudgetNetworkType.WIFI) {
+        listOf(BudgetConfig.TIKTOK, BudgetConfig.INSTAGRAM, BudgetConfig.FACEBOOK)
+            .map(config::wifiCapFor)
+    } else {
+        listOf(config.tiktokDailyMb, config.instagramDailyMb, config.facebookDailyMb)
+    }
+    val colors = listOf(
+        app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.TIKTOK),
+        app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.INSTAGRAM),
+        app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.FACEBOOK)
+    )
     val total = values.sum().coerceAtLeast(1)
     Canvas(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
         val gap = 3.dp.toPx()

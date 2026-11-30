@@ -2,7 +2,8 @@ package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.theme.PrimaryActionBlue
-import app.unscroll.ui.theme.PrimaryActionBlueTint
+import app.unscroll.ui.theme.Muted
+import app.unscroll.ui.dashboard.HomeBlueTint
 import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.compose.foundation.background
@@ -33,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private val WifiCard = Color.White
-private val WifiMuted = Color(0xFF535B70)
+private val WifiMuted = Muted
 
 @Composable
 internal fun WifiBudgetAllocationCard(valueMb: Int, onValueChange: (Int) -> Unit) {
@@ -45,8 +46,8 @@ internal fun WifiBudgetAllocationCard(valueMb: Int, onValueChange: (Int) -> Unit
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Daily Wi-Fi budget", color = BudgetInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Combined limit for selected apps", color = WifiMuted, fontSize = 11.sp)
+                Text("Combined Wi-Fi capacity", color = BudgetInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Additional limit across selected apps", color = WifiMuted, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("$valueMb MB", color = PrimaryActionBlue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -56,38 +57,38 @@ internal fun WifiBudgetAllocationCard(valueMb: Int, onValueChange: (Int) -> Unit
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WifiBudgetStepButton(
                 label = "−",
-                description = "Decrease Wi-Fi daily budget",
-                enabled = valueMb > BudgetConfig.MIN_WIFI_CAP_MB,
+                description = "Decrease combined Wi-Fi capacity",
+                enabled = valueMb > BudgetConfig.MIN_APP_CAP_MB,
                 onClick = {
-                    onValueChange((valueMb - 50).coerceAtLeast(BudgetConfig.MIN_WIFI_CAP_MB))
+                    onValueChange((valueMb - 50).coerceAtLeast(BudgetConfig.MIN_APP_CAP_MB))
                 }
             )
             Slider(
                 value = valueMb.toFloat(),
                 onValueChange = {
                     val stepValue = (it / 50f).roundToInt() * 50
-                    onValueChange(stepValue.coerceIn(BudgetConfig.MIN_WIFI_CAP_MB, BudgetConfig.MAX_WIFI_CAP_MB))
+                    onValueChange(stepValue.coerceIn(BudgetConfig.MIN_APP_CAP_MB, BudgetConfig.MAX_APP_CAP_MB))
                 },
-                valueRange = BudgetConfig.MIN_WIFI_CAP_MB.toFloat()..BudgetConfig.MAX_WIFI_CAP_MB.toFloat(),
+                valueRange = BudgetConfig.MIN_APP_CAP_MB.toFloat()..BudgetConfig.MAX_APP_CAP_MB.toFloat(),
                 modifier = Modifier.weight(1f).height(40.dp)
-                    .semantics { contentDescription = "Daily Wi-Fi budget" },
+                    .semantics { contentDescription = "Combined Wi-Fi capacity" },
                 colors = SliderDefaults.colors(
                     thumbColor = PrimaryActionBlue,
                     activeTrackColor = PrimaryActionBlue,
-                    inactiveTrackColor = PrimaryActionBlueTint
+                    inactiveTrackColor = HomeBlueTint
                 )
             )
             WifiBudgetStepButton(
                 label = "+",
-                description = "Increase Wi-Fi daily budget",
-                enabled = valueMb < BudgetConfig.MAX_WIFI_CAP_MB,
+                description = "Increase combined Wi-Fi capacity",
+                enabled = valueMb < BudgetConfig.MAX_APP_CAP_MB,
                 onClick = {
-                    onValueChange((valueMb + 50).coerceAtMost(BudgetConfig.MAX_WIFI_CAP_MB))
+                    onValueChange((valueMb + 50).coerceAtMost(BudgetConfig.MAX_APP_CAP_MB))
                 }
             )
         }
         Text(
-            "With monitoring on, alerts are sent at 80% and when combined Wi-Fi usage reaches this limit.",
+            "This shared limit applies in addition to each app's Wi-Fi budget. Monitoring can alert as either limit approaches or is reached.",
             color = WifiMuted,
             fontSize = 11.sp,
             lineHeight = 15.sp
@@ -105,7 +106,7 @@ private fun WifiBudgetStepButton(
     Box(
         Modifier.size(UnscrollDimensions.PrimaryButtonHeight)
             .clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
-            .background(if (enabled) PrimaryActionBlueTint else Color(0xFFE7E9EF))
+            .background(if (enabled) HomeBlueTint else app.unscroll.ui.theme.SurfaceContainerLow)
             .clickable(enabled = enabled, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center

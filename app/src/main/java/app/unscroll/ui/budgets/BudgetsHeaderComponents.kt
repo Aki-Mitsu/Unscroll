@@ -22,14 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val HeaderBlue = PrimaryActionBlue
-private val HeaderBlueTint = Color(0xFFE6EBFF)
+private val HeaderBlueTint = app.unscroll.ui.dashboard.HomeBlueTint
 private val HeaderTeal = Teal
 
 @Composable
@@ -68,10 +67,9 @@ internal fun BudgetsHeader() {
 
 
 @Composable
-internal fun MonitoringStatusBanner(enabled: Boolean, status: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Surface(
-            color = if (enabled) Color(0xFFDDF7F0) else HeaderBlueTint,
+internal fun MonitoringStatusBanner(enabled: Boolean) {
+    Surface(
+            color = if (enabled) app.unscroll.ui.dashboard.HomeMintTint else HeaderBlueTint,
             shape = CircleShape
         ) {
             Row(
@@ -92,8 +90,4 @@ internal fun MonitoringStatusBanner(enabled: Boolean, status: String) {
                 )
             }
         }
-        if (status.isNotBlank()) {
-            Text(status, color = BudgetMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }

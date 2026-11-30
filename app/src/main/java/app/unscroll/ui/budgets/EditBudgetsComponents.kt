@@ -2,7 +2,6 @@ package app.unscroll.ui.budgets
 
 import app.unscroll.domain.budgets.BudgetConfig
 import app.unscroll.ui.theme.PrimaryActionBlue
-import app.unscroll.ui.theme.PrimaryActionBlueTint
 import app.unscroll.ui.theme.SubtleBorder
 import app.unscroll.ui.theme.Track
 import app.unscroll.ui.theme.UnscrollDimensions
@@ -41,13 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val EditScreenCanvas = Color(0xFFF9F7FF)
+private val EditScreenCanvas = app.unscroll.ui.theme.Canvas
 private val EditBlue = PrimaryActionBlue
-private val EditBlueTint = PrimaryActionBlueTint
-private val EditCard = Color.White
-private val EditMuted = Color(0xFF535B70)
-private val EditMint = Color(0xFF67E5D7)
-private val EditAmber = Color(0xFFFFB84D)
+private val EditBlueTint = app.unscroll.ui.dashboard.HomeBlueTint
+private val EditCard = app.unscroll.ui.theme.CardSurface
+private val EditMuted = app.unscroll.ui.theme.Muted
+private val EditMint = app.unscroll.ui.dashboard.HomeMintTint
 private val EditTrack = Track
 
 @Composable
@@ -71,7 +69,7 @@ internal fun EditBudgetsHeader(onBack: () -> Unit) {
 @Composable
 internal fun ThresholdInfoCard() {
     Row(
-        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(Color(0xFFF0F1FF))
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(app.unscroll.ui.dashboard.HomeBlueTint)
             .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
             .padding(UnscrollDimensions.CardContentPadding),
         verticalAlignment = Alignment.Top,
@@ -83,7 +81,7 @@ internal fun ThresholdInfoCard() {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Adjust Daily Data Thresholds", color = BudgetInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Set per-app mobile data budgets and one combined daily Wi-Fi budget. Get alerts as usage approaches or reaches a limit.",
+                "Set daily cellular and Wi-Fi data budgets for each app. Monitoring alerts as app usage approaches or reaches its limit.",
                 color = EditMuted,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -93,19 +91,28 @@ internal fun ThresholdInfoCard() {
 }
 
 @Composable
-internal fun CombinedCapCard(config: BudgetConfig, monitoringEnabled: Boolean) {
-    val total = config.totalDailyCapMb
+internal fun NetworkCapacityCard(
+    config: BudgetConfig,
+    monitoringEnabled: Boolean,
+    networkType: BudgetNetworkType
+) {
+    val isWifi = networkType == BudgetNetworkType.WIFI
+    val networkLabel = if (isWifi) "Wi-Fi" else "Cellular"
+    val total = if (isWifi) {
+        listOf(BudgetConfig.TIKTOK, BudgetConfig.INSTAGRAM, BudgetConfig.FACEBOOK)
+            .sumOf(config::wifiCapFor)
+    } else config.totalDailyCapMb
     Column(
-        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(Color(0xFFDDE4FF))
+        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(app.unscroll.ui.dashboard.HomeBlueTint)
             .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
             .padding(UnscrollDimensions.CardContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CombinedCapGlyph()
-            Text("Combined Cellular Cap", color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Text("Combined $networkLabel Capacity", color = BudgetInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
             Surface(
-                color = if (monitoringEnabled) EditMint else EditTrack,
+                color = if (monitoringEnabled) EditMint else EditCard,
                 shape = CircleShape
             ) {
                 Text(
@@ -123,14 +130,14 @@ internal fun CombinedCapCard(config: BudgetConfig, monitoringEnabled: Boolean) {
             Spacer(Modifier.weight(1f))
             Text("(${toGb(total)} / day)", color = BudgetInk, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
         }
-        SegmentedAllocationBar(config)
+        SegmentedAllocationBar(config, networkType)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            LegendDot("TikTok", EditBlue)
-            LegendDot("Instagram", Color(0xFF12BFAE))
-            LegendDot("Facebook", EditAmber)
+            LegendDot("TikTok", app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.TIKTOK))
+            LegendDot("Instagram", app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.INSTAGRAM))
+            LegendDot("Facebook", app.unscroll.ui.dashboard.monitoredAppAccent(BudgetConfig.FACEBOOK))
         }
         Text(
-            "Each platform allocation is a daily mobile budget. The Wi-Fi budget below applies to selected apps combined.",
+            "Total of the daily $networkLabel budgets.",
             color = EditMuted,
             fontSize = 10.sp,
             lineHeight = 14.sp
@@ -151,13 +158,15 @@ internal fun AppAllocationCard(
     name: String,
     valueMb: Int,
     onValueChange: (Int) -> Unit,
-    stepMb: Int
+    stepMb: Int,
+    networkLabel: String = "mobile"
 ) {
-    val details = when (name) {
-        "TikTok" -> "Videos and live streams · mobile data only"
-        "Instagram" -> "Reels, Stories and feed · mobile data only"
-        else -> "Feed, groups and video · mobile data only"
+    val appKey = when (name) {
+        "TikTok" -> BudgetConfig.TIKTOK
+        "Instagram" -> BudgetConfig.INSTAGRAM
+        else -> BudgetConfig.FACEBOOK
     }
+    val appAccent = app.unscroll.ui.dashboard.monitoredAppAccent(appKey)
     Column(
         Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(EditCard)
             .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape).padding(UnscrollDimensions.CardContentPadding),
@@ -167,15 +176,15 @@ internal fun AppAllocationCard(
             EditPlatformIcon(name, Modifier.size(42.dp))
             Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, color = BudgetInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Daily mobile data budget", color = EditMuted, fontSize = 10.sp)
+                Text("Daily $networkLabel data budget", color = EditMuted, fontSize = 10.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("$valueMb MB", color = EditBlue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("$valueMb MB", color = appAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(toGb(valueMb), color = BudgetInk, fontSize = 11.sp)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepControl("−", valueMb > BudgetConfig.MIN_APP_CAP_MB) {
+            StepControl("−", valueMb > BudgetConfig.MIN_APP_CAP_MB, appAccent) {
                 onValueChange((valueMb - stepMb).coerceAtLeast(BudgetConfig.MIN_APP_CAP_MB))
             }
             Slider(
@@ -202,7 +211,7 @@ internal fun AppAllocationCard(
                         val progress = (valueMb - BudgetConfig.MIN_APP_CAP_MB).toFloat() /
                             (BudgetConfig.MAX_APP_CAP_MB - BudgetConfig.MIN_APP_CAP_MB)
                         drawCircle(
-                            color = EditBlue,
+                            color = appAccent,
                             radius = thumbRadius,
                             center = androidx.compose.ui.geometry.Offset(
                                 x = start + (end - start) * progress,
@@ -210,7 +219,7 @@ internal fun AppAllocationCard(
                             )
                         )
                     }
-                    .semantics { contentDescription = "$name daily allocation" },
+                    .semantics { contentDescription = "$name daily $networkLabel allocation" },
                 colors = SliderDefaults.colors(
                     thumbColor = Color.Transparent,
                     activeTrackColor = Color.Transparent,
@@ -219,32 +228,22 @@ internal fun AppAllocationCard(
                     inactiveTickColor = Color.Transparent
                 )
             )
-            StepControl("+", valueMb < BudgetConfig.MAX_APP_CAP_MB) {
+            StepControl("+", valueMb < BudgetConfig.MAX_APP_CAP_MB, appAccent) {
                 onValueChange((valueMb + stepMb).coerceAtMost(BudgetConfig.MAX_APP_CAP_MB))
-            }
-        }
-        Surface(color = Color(0xFFF0F1FF), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AllocationHintGlyph()
-                Text(details, color = EditMuted, fontSize = 11.sp, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun StepControl(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepControl(label: String, enabled: Boolean, accent: Color, onClick: () -> Unit) {
     Box(
         Modifier.size(UnscrollDimensions.PrimaryButtonHeight).clip(RoundedCornerShape(UnscrollDimensions.ControlCornerRadius))
-            .background(if (enabled) EditBlueTint else EditTrack)
+            .background(if (enabled) accent.copy(alpha = 0.14f) else EditTrack)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = if (label == "+") "Increase allocation" else "Decrease allocation" },
         contentAlignment = Alignment.Center
-    ) { Text(label, color = if (enabled) EditBlue else EditMuted, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(label, color = if (enabled) accent else EditMuted, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable

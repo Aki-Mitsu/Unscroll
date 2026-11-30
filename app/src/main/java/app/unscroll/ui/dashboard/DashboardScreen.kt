@@ -1,6 +1,7 @@
 package app.unscroll.ui.dashboard
 
 import app.unscroll.ui.budgets.BudgetsScreen
+import app.unscroll.ui.budgets.BudgetNetworkType
 import app.unscroll.ui.budgets.EditBudgetsScreen
 import app.unscroll.data.local.preferences.SettingsPreferences
 import app.unscroll.data.local.preferences.BudgetPreferences
@@ -81,6 +82,7 @@ internal fun Dashboard() {
     val context = LocalContext.current
     var detectionConfig by remember { mutableStateOf(SettingsPreferences.load(context)) }
     var budgetConfig by remember { mutableStateOf(BudgetPreferences.load(context)) }
+    var budgetUpdatedAtMillis by remember { mutableStateOf(BudgetPreferences.lastUpdatedAtMillis(context)) }
     var monitoredAppKeys by remember { mutableStateOf(MonitoredAppsPreferences.enabledKeys(context)) }
     var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
     var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
@@ -133,6 +135,7 @@ internal fun Dashboard() {
         activeIntervention = null
     }
     var selectedFilter by remember { mutableIntStateOf(0) }
+    var selectedBudgetNetwork by remember { mutableStateOf(BudgetNetworkType.CELLULAR) }
     var showEditBudgets by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
@@ -185,6 +188,7 @@ internal fun Dashboard() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 detectionConfig = SettingsPreferences.load(context)
                 budgetConfig = BudgetPreferences.load(context)
+                budgetUpdatedAtMillis = BudgetPreferences.lastUpdatedAtMillis(context)
                 monitoredAppKeys = MonitoredAppsPreferences.enabledKeys(context)
                 reconcileMonitoringState(refreshStatus = true)
                 sessionMinutes = MonitoringPreferences.sessionMinutes(context)
@@ -338,6 +342,7 @@ internal fun Dashboard() {
                         onSave = { updated ->
                             budgetConfig = updated
                             BudgetPreferences.save(context, updated)
+                            budgetUpdatedAtMillis = BudgetPreferences.lastUpdatedAtMillis(context)
                             showEditBudgets = false
                         },
                         onCancel = { showEditBudgets = false }
@@ -350,7 +355,9 @@ internal fun Dashboard() {
                         usage = usageSnapshot,
                         refreshingUsage = refreshingUsage,
                         monitoringEnabled = monitoring,
-                        monitoringStatus = monitoringStatus,
+                        budgetUpdatedAtMillis = budgetUpdatedAtMillis,
+                        selectedNetwork = selectedBudgetNetwork,
+                        onNetworkSelected = { selectedBudgetNetwork = it },
                         onRefreshUsage = ::refreshUsage,
                         onOpenSettings = { selectedNav = 2 },
                         onEditBudgets = { showEditBudgets = true }

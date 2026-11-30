@@ -44,12 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
-internal val BudgetInk = Color(0xFF10182B)
-internal val BudgetMuted = Color(0xFF5E6473)
-private val BudgetBlue = Color(0xFF2563EB)
-private val BudgetBlueTint = Color(0xFFE6EBFF)
-private val BudgetTeal = Color(0xFF006B5F)
-private val BudgetAmber = Color(0xFF9A5700)
+internal val BudgetInk = app.unscroll.ui.theme.Ink
+internal val BudgetMuted = app.unscroll.ui.theme.Muted
+private val BudgetBlue = app.unscroll.ui.theme.PrimaryActionBlue
+private val BudgetBlueTint = app.unscroll.ui.dashboard.HomeBlueTint
+private val BudgetMintTint = app.unscroll.ui.dashboard.HomeMintTint
+private val BudgetTeal = app.unscroll.ui.theme.Teal
+private val BudgetAmber = app.unscroll.ui.dashboard.HomeAmber
 
 internal fun usageProgress(usedBytes: Long, budgetMb: Int): Float =
     (usedBytes.toDouble() / (budgetMb.coerceAtLeast(1) * 1024.0 * 1024.0)).toFloat()
@@ -76,7 +77,7 @@ internal fun NetworkUsageCard(
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(if (icon == "wifi") BudgetMintTint else BudgetBlueTint), contentAlignment = Alignment.Center) {
                 SettingsGlyph(icon, if (icon == "wifi") BudgetTeal else BudgetBlue, Modifier.size(18.dp))
             }
             Spacer(Modifier.width(7.dp))
@@ -98,12 +99,26 @@ internal fun AppBudgetCard(
     appKey: String,
     description: String,
     reading: MonitoredAppUsage?,
+    networkType: BudgetNetworkType?,
     mobileBudget: Int,
+    wifiBudget: Int,
     savedCap: Int
 ) {
-    val usedBytes = reading?.takeIf { it.installed }?.mobileBytes
-    val progress = usedBytes?.let { usageProgress(it, mobileBudget) }
+    val appReading = reading?.takeIf { it.installed }
+    val usedBytes = when (networkType) {
+        BudgetNetworkType.CELLULAR -> appReading?.mobileBytes
+        BudgetNetworkType.WIFI -> appReading?.wifiBytes
+        null -> null
+    }
+    val appAccent = app.unscroll.ui.dashboard.monitoredAppAccent(appKey)
+    val activeBudget = when (networkType) {
+        BudgetNetworkType.CELLULAR -> mobileBudget
+        BudgetNetworkType.WIFI -> wifiBudget
+        null -> 0
+    }
+    val progress = usedBytes?.let { usageProgress(it, activeBudget) }
     val status = when {
+        networkType == null -> "No connection"
         progress == null -> "Usage unavailable"
         progress >= 1f -> "Limit reached"
         else -> "Within plan"
@@ -114,8 +129,8 @@ internal fun AppBudgetCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(BudgetBlueTint), contentAlignment = Alignment.Center) {
-                SettingsAppGlyph(name, appKey, BudgetBlue, Modifier.size(34.dp))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(appAccent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                SettingsAppGlyph(name, appKey, appAccent, Modifier.size(34.dp))
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -124,18 +139,29 @@ internal fun AppBudgetCard(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(status, color = if (progress != null && progress >= 1f) BudgetAmber else BudgetTeal, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
-            Text(if (progress == null) "—" else "${(progress * 100).toInt()}%", color = BudgetInk, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
+            Text(status, color = if (networkType == BudgetNetworkType.CELLULAR && progress != null && progress >= 1f) BudgetAmber else appAccent, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
+            Text(progress?.let { "${(it * 100).toInt()}%" } ?: "—", color = BudgetInk, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
         }
-        BudgetProgress(progress)
+        BudgetProgress(progress, accent = appAccent)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${if (reading?.installed == false) "—" else usedBytes?.let(::formatUsage) ?: "—"} / ${mobileBudget} MB",
+                if (networkType == null) "—" else "${usedBytes?.let(::formatUsage) ?: "—"} / $activeBudget MB",
                 color = BudgetInk, style = SupportingTextStyle.copy(fontWeight = FontWeight.Medium)
             )
-            Text(budgetRemainingLabel(usedBytes, mobileBudget), color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
+            Text(
+                if (networkType == null) "Connect to a network" else budgetRemainingLabel(usedBytes, activeBudget),
+                color = BudgetMuted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium)
+            )
         }
-        Text("Daily mobile budget: $savedCap MB", color = BudgetMuted, style = SmallLabelStyle)
+        Text(
+            when (networkType) {
+                BudgetNetworkType.CELLULAR -> "Daily cellular budget: $savedCap MB"
+                BudgetNetworkType.WIFI -> "Daily Wi-Fi budget: $wifiBudget MB"
+                null -> "Usage appears when connected to Wi-Fi or cellular."
+            },
+            color = BudgetMuted,
+            style = SmallLabelStyle
+        )
     }
 }
 
@@ -208,20 +234,20 @@ internal fun StudyZonePreferenceCard(enabled: Boolean, onToggle: () -> Unit) {
                 checkedTrackColor = app.unscroll.ui.theme.PrimaryActionBlue,
                 checkedBorderColor = app.unscroll.ui.theme.PrimaryActionBlue,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFD4D9E5),
-                uncheckedBorderColor = Color(0xFF9AA4B2)
+                uncheckedTrackColor = app.unscroll.ui.theme.SurfaceContainerLow,
+                uncheckedBorderColor = app.unscroll.ui.theme.OutlineStrong
             )
         )
     }
 }
 
 @Composable
-private fun BudgetProgress(progress: Float?) {
+private fun BudgetProgress(progress: Float?, accent: Color = BudgetBlue) {
     Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Track)) {
         if (progress != null) {
             Box(
                 Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(6.dp).clip(CircleShape)
-                    .background(if (progress >= 1f) BudgetAmber else BudgetBlue)
+                    .background(if (progress >= 1f) BudgetAmber else accent)
             )
         }
     }

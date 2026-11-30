@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -108,11 +110,7 @@ internal fun DoomscrollImpactCard(
     }
 
     UsageImpactCard(
-        badge = when (activeNetwork) {
-            UsageNetwork.WIFI -> "WI-FI · TODAY"
-            UsageNetwork.MOBILE -> "CELLULAR · TODAY"
-            UsageNetwork.NONE -> "NO CONNECTION"
-        },
+        badge = if (monitoring) "MONITORING ON" else "MONITORING OFF",
         networkLabel = when (activeNetwork) {
             UsageNetwork.WIFI -> "Wi-Fi"
             UsageNetwork.MOBILE -> "Cellular data"
@@ -154,24 +152,7 @@ private fun UsageImpactCard(
     sessionMinutes: Int,
     enabledInterventionMinutes: Set<Int>
 ) {
-    val usageLive = monitoring && sessionCounting
-    val appUsages = impactApps.map { app ->
-        val monitored = app.key in monitoredAppKeys
-        val reading = if (monitored) snapshot?.apps?.firstOrNull { it.key == app.key } else null
-        val bytes = if (usageLive) {
-            when (network) {
-                UsageNetwork.WIFI -> reading?.wifiBytes
-                UsageNetwork.MOBILE -> reading?.mobileBytes
-                UsageNetwork.NONE -> null
-            }
-        } else null
-        ImpactUsage(app, monitored, reading?.installed, bytes?.takeIf { it >= 0L })
-    }
-    val selectedUsages = appUsages.filter { it.monitored }
-    val hasCompleteTotal = usageLive && network != UsageNetwork.NONE && snapshot != null &&
-        selectedUsages.isNotEmpty() && selectedUsages.all { it.installed == false || it.bytes != null }
-    val totalBytes = if (hasCompleteTotal) selectedUsages.sumOf { it.bytes ?: 0L } else null
-    val totalLabel = totalBytes?.let(::formatUsage) ?: "N/A"
+
 
     Column(
         Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
@@ -198,67 +179,13 @@ private fun UsageImpactCard(
             }
         }
 
-        Box(Modifier.size(154.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(144.dp)) {
-                val stroke = 13.dp.toPx()
-                drawArc(HomeBlueTint, -90f, 360f, false, style = Stroke(width = stroke))
-                val chartUsages = selectedUsages.filter { (it.bytes ?: 0L) > 0L }
-                if (totalBytes != null && totalBytes > 0L) {
-                    var startAngle = -90f
-                    chartUsages.forEach { usage ->
-                        val sweep = (usage.bytes!!.toDouble() / totalBytes.toDouble() * 360.0).toFloat()
-                        if (sweep > 0f) {
-                            drawArc(
-                                color = usage.app.color,
-                                startAngle = startAngle + 1.5f,
-                                sweepAngle = (sweep - 3f).coerceAtLeast(0f),
-                                useCenter = false,
-                                style = Stroke(width = stroke)
-                            )
-                            startAngle += sweep
-                        }
-                    }
-                }
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.semantics {
-                    contentDescription = when {
-                        !monitoring -> "Network usage is hidden while monitoring is off"
-                        !sessionCounting -> "Waiting for monitored app activity"
-                        totalBytes == null -> "Today's ${networkLabel ?: "network"} usage unavailable"
-                        else -> "Today's ${networkLabel ?: "network"} usage: $totalLabel"
-                    }
-                }
-            ) {
-                Text(
-                    "TOTAL TODAY", color = Muted,
-                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp)
-                )
-                Text(
-                    totalLabel, color = Ink,
-                    fontSize = if (totalLabel.length > 7) 25.sp else 34.sp,
-                    fontWeight = FontWeight.Bold, lineHeight = 38.sp
-                )
-                Text(
-                    when {
-                        !monitoring -> "Monitoring off"
-                        !sessionCounting -> "Waiting for app use"
-                        else -> networkLabel ?: "No network"
-                    },
-                    color = Muted,
-                    style = SmallLabelStyle
-                )
-            }
-        }
-
-        if (monitoring) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                appUsages.sortedByDescending { it.bytes ?: Long.MIN_VALUE }
-                    .forEach { usage -> ImpactUsageRow(usage, monitoring, sessionCounting) }
-            }
-        }
+        CircularInterventionTimer(
+            monitoring = monitoring,
+            sessionActive = sessionActive,
+            sessionCounting = sessionCounting,
+            sessionMinutes = sessionMinutes,
+            enabledMinutes = enabledInterventionMinutes
+        )
         InterventionTimeline(
             monitoring = monitoring,
             sessionActive = sessionActive,
@@ -270,22 +197,90 @@ private fun UsageImpactCard(
 }
 
 @Composable
-private fun ImpactUsageRow(usage: ImpactUsage, monitoring: Boolean, sessionCounting: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+private fun CircularInterventionTimer(
+    monitoring: Boolean,
+    sessionActive: Boolean,
+    sessionCounting: Boolean,
+    sessionMinutes: Int,
+    enabledMinutes: Set<Int>
+) {
+    val elapsedMinutes = if (monitoring && sessionActive) sessionMinutes.coerceAtLeast(0) else 0
+    val stages = enabledMinutes.sorted()
+    val nextStage = stages.firstOrNull { it > elapsedMinutes }
+    val stageProgress = stages.mapIndexed { index, targetMinute ->
+        val startMinute = stages.getOrNull(index - 1) ?: 0
+        ((elapsedMinutes - startMinute).toFloat() / (targetMinute - startMinute))
+            .coerceIn(0f, 1f)
+    }
+    val animatedProgress = stageProgress.mapIndexed { index, progress ->
+        androidx.compose.animation.core.animateFloatAsState(
+            if (monitoring) progress else 0f,
+            label = "circular intervention stage ${index + 1}"
+        )
+    }
+    val status = when {
+        !monitoring -> "Monitoring off"
+        stages.isEmpty() -> "No reminders enabled"
+        !sessionActive -> "Waiting for a session"
+        !sessionCounting -> "Paused · waiting for app activity"
+        nextStage != null -> "Next reminder at $nextStage min"
+        else -> "All reminder stages reached"
+    }
+
+    val timerDescription = when {
+        !monitoring -> "unavailable"
+        !sessionActive -> "not started"
+        else -> "$elapsedMinutes minutes"
+    }
+    Box(
+        Modifier.size(154.dp).semantics {
+            contentDescription = "Intervention timer $timerDescription. $status"
+        },
+        contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(usage.app.color))
-        Text(usage.app.name, color = Ink, style = SmallLabelStyle, modifier = Modifier.weight(1f))
-        val amount = when {
-            !usage.monitored -> "Off"
-            usage.installed == false -> "Not installed"
-            !monitoring -> "Monitoring off"
-            !sessionCounting -> "0 KB"
-            usage.bytes != null -> formatUsage(usage.bytes)
-            else -> "Unavailable"
+        Canvas(Modifier.size(144.dp)) {
+            val stroke = 13.dp.toPx()
+            val gapDegrees = 8f
+            if (stages.isEmpty()) {
+                drawArc(HomeBlueTint, -90f, 360f, false, style = Stroke(width = stroke))
+            } else {
+                val segmentSweep = (360f - gapDegrees * stages.size) / stages.size
+                stages.indices.forEach { index ->
+                    val startAngle = -90f + gapDegrees / 2f + index * (segmentSweep + gapDegrees)
+                    drawArc(HomeBlueTint, startAngle, segmentSweep, false, style = Stroke(width = stroke))
+                    val progress = animatedProgress[index].value
+                    if (progress > 0f) {
+                        drawArc(HomeBlue, startAngle, segmentSweep * progress, false, style = Stroke(width = stroke))
+                    }
+                }
+            }
         }
-        Text(amount, color = if (usage.monitored) Ink else Muted, style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                "INTERVENTION\nTIMER",
+                color = Muted,
+                style = SmallLabelStyle.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp,
+                    lineHeight = 13.sp
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                softWrap = false
+            )
+            Text(
+                if (monitoring && sessionActive) "$elapsedMinutes" else "N/A",
+                color = Ink,
+                fontSize = if (monitoring && sessionActive) 34.sp else 30.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 38.sp
+            )
+            if (monitoring && sessionActive) Text("min", color = Muted, style = SmallLabelStyle)
+            Text(status, color = Muted, style = SmallLabelStyle)
+        }
     }
 }

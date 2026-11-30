@@ -163,22 +163,17 @@ internal fun Dashboard() {
                 ).show()
             }
         } else if (routedStage != null) {
-            val testPreview = incoming.getBooleanExtra(SessionAlertNotifier.EXTRA_TEST_PREVIEW, false)
             activeIntervention = if (validDemoRun) {
                 InterventionPresentation(
                     stage = routedStage,
-                    testPreview = false,
                     appName = "TikTok (DEMO)",
                     sessionDurationMillis = routedStage.minutes * 60_000L,
                     networkBytes = null,
                     guidedDemo = true
                 )
-            } else if (testPreview) {
-                InterventionPresentation.preview(routedStage)
             } else {
                 InterventionPresentation(
                     stage = routedStage,
-                    testPreview = false,
                     sessionDurationMillis = MonitoringPreferences.sessionMinutes(context)
                         .takeIf { it > 0 }?.times(60_000L)
                 )
@@ -365,8 +360,7 @@ internal fun Dashboard() {
                             } else {
                                 SessionAlertNotifier.scheduleSnooze(
                                     context,
-                                    intervention.stage,
-                                    intervention.testPreview
+                                    intervention.stage
                                 )
                             }
                             if (scheduled) Toast.makeText(
@@ -391,8 +385,7 @@ internal fun Dashboard() {
                             } else {
                                 SessionAlertNotifier.scheduleSnooze(
                                     context,
-                                    intervention.stage,
-                                    intervention.testPreview
+                                    intervention.stage
                                 )
                             }
                             if (scheduled) Toast.makeText(
@@ -451,21 +444,6 @@ internal fun Dashboard() {
                     onMonitoredAppsChange = { keys ->
                         monitoredAppKeys = keys
                         refreshUsage()
-                    },
-                    onTestIntervention = { stage ->
-                        if (!SessionAlertNotifier.showTestIntervention(context, stage)) {
-                            Toast.makeText(
-                                context,
-                                "Test alert not delivered. Allow notifications and enable the matching Unscroll intervention channel.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "Test alert posted. Tap it to open the intervention preview.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
                     },
                     guidedDemoState = guidedDemoState,
                     guidedDemoElapsedMillis = guidedDemoElapsedMillis,

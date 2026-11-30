@@ -66,7 +66,7 @@ internal val BreakNavy = Color(0xFF20283B)
 internal val BreakLine = Color(0xFFE8EAF5)
 
 @Composable
-internal fun BreakHeader(testPreview: Boolean, guidedDemo: Boolean, onDismiss: () -> Unit) {
+internal fun BreakHeader(guidedDemo: Boolean, onDismiss: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Surface(color = BreakTealTint, shape = CircleShape) {
             Row(
@@ -76,11 +76,7 @@ internal fun BreakHeader(testPreview: Boolean, guidedDemo: Boolean, onDismiss: (
             ) {
                 BellMark()
                 Text(
-                    when {
-                        guidedDemo -> "Guided Demo · Full Break"
-                        testPreview -> "Test Preview · 35 min"
-                        else -> "Android Break Reminder"
-                    },
+                    if (guidedDemo) "Guided Demo · Full Break" else "Android Break Reminder",
                     color = BreakTeal,
                     fontSize = 11.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold

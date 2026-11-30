@@ -2,7 +2,7 @@ package app.unscroll.ui.alerts
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 internal class InterventionStageTest {
@@ -22,12 +22,13 @@ internal class InterventionStageTest {
     }
 
     @Test
-    fun manualPreviewMarksExampleDataAndDoesNotInventNetworkUsage() {
-        val preview = InterventionPresentation.preview(InterventionStage.FRICTION_ALARM)
+    fun productionPresentationDoesNotInventSessionData() {
+        val presentation = InterventionPresentation(InterventionStage.FRICTION_ALARM)
 
-        assertTrue(preview.testPreview)
-        assertEquals("TikTok (example)", preview.appName)
-        assertEquals(25 * 60_000L, preview.sessionDurationMillis)
-        assertNull(preview.networkBytes)
+        assertEquals(InterventionStage.FRICTION_ALARM, presentation.stage)
+        assertNull(presentation.appName)
+        assertNull(presentation.sessionDurationMillis)
+        assertNull(presentation.networkBytes)
+        assertFalse(presentation.guidedDemo)
     }
 }

@@ -77,7 +77,6 @@ internal fun FullBreakScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         BreakHeader(
-            testPreview = presentation.testPreview,
             guidedDemo = presentation.guidedDemo,
             onDismiss = onDismiss
         )
@@ -89,11 +88,7 @@ internal fun FullBreakScreen(
         ) {
             BreakIllustration()
             LabelPill(
-                when {
-                    presentation.guidedDemo -> "35 MIN DEMO"
-                    presentation.testPreview -> "35 MIN PREVIEW"
-                    else -> "35 MIN DETECTED"
-                },
+                if (presentation.guidedDemo) "35 MIN DEMO" else "35 MIN DETECTED",
                 Color.White,
                 BreakBlue
             )
@@ -112,8 +107,6 @@ internal fun FullBreakScreen(
             Text(
                 if (presentation.guidedDemo) {
                     "Guided demonstration only. This simulated session was not detected from device activity."
-                } else if (presentation.testPreview) {
-                    "This is a manual preview, not a detected session. Take a moment for your eyes, posture, and attention."
                 } else {
                     "Unscroll reached the full-break stage. Take an intentional pause before returning to your app."
                 },
@@ -149,11 +142,7 @@ internal fun FullBreakScreen(
                         style = CardTitleStyle.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        when {
-                            presentation.guidedDemo -> "Simulated app identity · demo only"
-                            presentation.testPreview -> "Example identity · preview only"
-                            else -> "Intervention opened from Unscroll"
-                        },
+                        if (presentation.guidedDemo) "Simulated app identity · demo only" else "Intervention opened from Unscroll",
                         color = Muted,
                         style = InterventionIdentitySubtitleStyle
                     )
@@ -166,18 +155,14 @@ internal fun FullBreakScreen(
                     modifier = Modifier.weight(1f),
                     title = "Session duration",
                     value = durationLabel,
-                    detail = when {
-                        presentation.guidedDemo -> "Simulated demo stage"
-                        presentation.testPreview -> "Selected test stage"
-                        else -> "Confirmed active time"
-                    }
+                    detail = if (presentation.guidedDemo) "Simulated demo stage" else "Confirmed active time"
                 )
                 MetricCard(
                     modifier = Modifier.weight(1f),
                     title = "Network usage",
                     value = presentation.networkBytes?.let(::formatBytes) ?: "Not measured",
                     detail = if (presentation.networkBytes == null) {
-                        if (presentation.testPreview || presentation.guidedDemo) "Unavailable in this demo" else "No current reading"
+                        if (presentation.guidedDemo) "Unavailable in this demo" else "No current reading"
                     } else "Reading provided"
                 )
             }
@@ -208,7 +193,7 @@ internal fun FullBreakScreen(
                         .background(BreakLine)
                 )
                 Text(
-                    if (presentation.testPreview || presentation.guidedDemo) {
+                    if (presentation.guidedDemo) {
                         "Daily balance is unavailable in this demo presentation."
                     } else {
                         "Daily balance data is not available."
@@ -302,8 +287,6 @@ internal fun FullBreakScreen(
                 Text(
                     message ?: if (presentation.guidedDemo) {
                         "DEMO ONLY · No actual session, usage record, or intervention stage was changed."
-                    } else if (presentation.testPreview) {
-                        "Manual preview only. No overlay permission is used, and Unscroll never closes other apps."
                     } else {
                         "Opened from an Android notification. Unscroll does not use an overlay or forcibly close apps."
                     },

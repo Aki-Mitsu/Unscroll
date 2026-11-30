@@ -21,7 +21,6 @@ class MainActivity : ComponentActivity() {
             launchIntent = null
             val clearedIntent = android.content.Intent(intent).apply {
                 removeExtra(InterventionIntent.EXTRA_INTERVENTION_STAGE)
-                removeExtra(InterventionIntent.EXTRA_TEST_PREVIEW)
                 removeExtra(InterventionIntent.EXTRA_SHOW_BREAK_INTERVENTION)
                 removeExtra(InterventionIntent.EXTRA_GUIDED_DEMO)
                 removeExtra(InterventionIntent.EXTRA_GUIDED_DEMO_RUN_ID)

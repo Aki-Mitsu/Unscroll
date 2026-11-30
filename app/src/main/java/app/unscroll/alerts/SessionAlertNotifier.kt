@@ -21,7 +21,6 @@ internal object SessionAlertNotifier {
     private const val CHANNEL_ID = "unscroll_session_alerts"
     private const val FRICTION_CHANNEL_ID = "unscroll_friction_alarm_v1"
     private const val BREAK_CHANNEL_ID = "unscroll_full_break_v1"
-    private const val TEST_NOTIFICATION_BASE = 680
     private const val REQUEST_SNOOZE_BASE = 780
 
     fun canPostNotifications(context: Context, stageKey: String? = null): Boolean {
@@ -96,23 +95,10 @@ internal object SessionAlertNotifier {
         return true
     }
 
-    /** Posts an immediate test notification that opens the selected intervention preview. */
-    fun showTestIntervention(context: Context, stage: InterventionStage): Boolean {
-        if (!canPostNotifications(context, stage.preferenceKey())) return false
-        return runCatching {
-            postTestNotification(context, stage)
-            true
-        }.getOrDefault(false)
-    }
-
-    fun showTestGentleReminder(context: Context): Boolean =
-        showTestIntervention(context, InterventionStage.GENTLE_REMINDER)
-
     /** Schedule an inexact, user-requested five-minute snooze without exact-alarm access. */
     fun scheduleSnooze(
         context: Context,
         stage: InterventionStage,
-        testPreview: Boolean,
         delayMillis: Long = SNOOZE_DELAY_MILLIS
     ): Boolean {
         if (!canPostNotifications(context, stage.preferenceKey())) return false
@@ -120,10 +106,9 @@ internal object SessionAlertNotifier {
         val intent = Intent(context, AlertNotificationReceiver::class.java)
             .setAction(AlertNotificationReceiver.ACTION_SHOW_INTERVENTION)
             .putExtra(EXTRA_INTERVENTION_STAGE, stage.id)
-            .putExtra(EXTRA_TEST_PREVIEW, testPreview)
         val pending = PendingIntent.getBroadcast(
             context,
-            REQUEST_SNOOZE_BASE + stage.ordinal + if (testPreview) 0 else 100,
+            REQUEST_SNOOZE_BASE + stage.ordinal + 100,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -137,54 +122,11 @@ internal object SessionAlertNotifier {
         }.getOrDefault(false)
     }
 
-    fun showSnoozed(context: Context, stageId: String?, testPreview: Boolean): Boolean {
+    fun showSnoozed(context: Context, stageId: String?): Boolean {
         val stage = InterventionStage.fromId(stageId) ?: return false
         val key = stage.preferenceKey()
         if (!canPostNotifications(context, key)) return false
-        if (!testPreview) {
-            return show(context, key, stage.minutes)
-        }
-        return runCatching {
-            postTestNotification(context, stage)
-            true
-        }.getOrDefault(false)
-    }
-
-    private fun postTestNotification(context: Context, stage: InterventionStage) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        ensureChannel(manager, stage.preferenceKey())
-        val notificationId = TEST_NOTIFICATION_BASE + stage.ordinal
-        val openIntent = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(EXTRA_INTERVENTION_STAGE, stage.id)
-            .putExtra(EXTRA_TEST_PREVIEW, true)
-        val contentPending = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val (title, body) = if (stage == InterventionStage.GENTLE_REMINDER) {
-            "Unscroll · 15m · TEST" to
-                "You've been scrolling for 15 minutes. Take a moment to rest your eyes or pause."
-        } else {
-            "Unscroll · ${stage.minutes}m · TEST" to
-                "Your ${stage.title()} preview is ready. Tap to open the test experience."
-        }
-        manager.notify(
-            notificationId,
-            NotificationCompat.Builder(context, notificationChannelId(stage.preferenceKey()))
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setContentIntent(contentPending)
-                .setDeleteIntent(dismissIntent(context, notificationId))
-                .addAction(0, "Dismiss", dismissIntent(context, notificationId))
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .build()
-        )
+        return show(context, key, stage.minutes)
     }
 
     private fun ensureChannel(manager: NotificationManager, stageKey: String) {
@@ -243,15 +185,8 @@ internal object SessionAlertNotifier {
         InterventionStage.FULL_BREAK -> AlertPreferences.BREAK_PROMPT
     }
 
-    private fun InterventionStage.title(): String = when (this) {
-        InterventionStage.GENTLE_REMINDER -> "Gentle Reminder"
-        InterventionStage.FRICTION_ALARM -> "Friction Alarm"
-        InterventionStage.FULL_BREAK -> "Full Break"
-    }
-
     const val EXTRA_SHOW_BREAK_INTERVENTION = InterventionIntent.EXTRA_SHOW_BREAK_INTERVENTION
     const val EXTRA_INTERVENTION_STAGE = InterventionIntent.EXTRA_INTERVENTION_STAGE
-    const val EXTRA_TEST_PREVIEW = InterventionIntent.EXTRA_TEST_PREVIEW
     const val SESSION_NOTIFICATION_BASE = 600
     const val SNOOZE_DELAY_MILLIS = 5 * 60_000L
 }

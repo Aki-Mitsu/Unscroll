@@ -4,7 +4,6 @@ import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.alerts.GuidedDemoSessionState
 import app.unscroll.ui.alerts.GuidedDemoTimeline
 import app.unscroll.ui.alerts.InterventionStage
-import app.unscroll.ui.alerts.TestNotificationCard
 import app.unscroll.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.size
 internal fun SettingsAdvancedSection(
     config: DetectionConfig,
     onConfigChange: (DetectionConfig) -> Unit,
-    onTestIntervention: (InterventionStage) -> Unit,
     guidedDemoState: GuidedDemoSessionState,
     guidedDemoElapsedMillis: Long,
     onStartGuidedDemo: () -> Unit,
@@ -58,7 +56,7 @@ internal fun SettingsAdvancedSection(
             SettingsIconTile("advanced", Color(0xFFE8EDFF), Color(0xFF2563EB), 32.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Advanced Monitoring", color = Ink, style = CardTitleStyle)
-                Text("Sampling, idle reset, and intervention tests", color = Muted, style = SmallLabelStyle)
+                Text("Sampling, idle reset, and activity threshold", color = Muted, style = SmallLabelStyle)
             }
             SettingsGlyph(if (expanded) "collapse" else "expand", Teal, Modifier.size(18.dp))
         }
@@ -101,8 +99,6 @@ internal fun SettingsAdvancedSection(
                     }
                 )
             }
-            TestNotificationCard()
-            InterventionTestControls(onTestIntervention)
             GuidedDemoControls(
                 state = guidedDemoState,
                 elapsedMillis = guidedDemoElapsedMillis,
@@ -112,7 +108,6 @@ internal fun SettingsAdvancedSection(
         }
     }
 }
-
 @Composable
 private fun GuidedDemoControls(
     state: GuidedDemoSessionState,
@@ -208,43 +203,6 @@ private fun GuidedDemoControls(
                 "Keep Unscroll open during the short demo. If Android closes the app, the run is marked interrupted when you return.",
                 color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp)
             )
-        }
-    }
-}
-
-@Composable
-private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
-    SettingsCard {
-        Column(
-            Modifier.fillMaxWidth().padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Intervention Tests", color = Ink, style = CardTitleStyle)
-            Text(
-                "Send a test notification now, then tap it to open the preview. This does not wait for 25 or 35 minutes or change a real session.",
-                color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp)
-            )
-            InterventionStage.entries.forEach { stage ->
-                val label = when (stage) {
-                    InterventionStage.GENTLE_REMINDER -> "Test Gentle Reminder (15 minutes)"
-                    InterventionStage.FRICTION_ALARM -> "Test Friction Alarm (25 minutes)"
-                    InterventionStage.FULL_BREAK -> "Test Full Break (35 minutes)"
-                }
-                Button(
-                    onClick = { onTest(stage) },
-                    modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
-                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE8EDFF),
-                        contentColor = Color(0xFF2454C6)
-                    ),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 12.dp, vertical = 7.dp
-                    )
-                ) {
-                    Text(label, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
-                }
-            }
         }
     }
 }

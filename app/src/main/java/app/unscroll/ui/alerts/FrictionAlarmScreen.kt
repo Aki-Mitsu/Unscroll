@@ -50,8 +50,6 @@ private val AlarmAmberTint = Color(0xFFFFE1BA)
 private val DurationTint = Color(0xFFFFF4E8)
 private val AlarmBlue = BreakBlue
 private val AlarmBlueTint = BreakBlueTint
-private val CycleRed = Color(0xFFB42318)
-private val CycleRedTint = Color(0xFFFFE6E4)
 
 @Composable
 internal fun FrictionAlarmScreen(
@@ -90,7 +88,7 @@ internal fun FrictionAlarmScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        StatusHeader(testPreview = presentation.testPreview, guidedDemo = presentation.guidedDemo)
+        StatusHeader(guidedDemo = presentation.guidedDemo)
 
         Column(
             Modifier.fillMaxWidth()
@@ -112,7 +110,6 @@ internal fun FrictionAlarmScreen(
 
             AppIdentity(
                 appName = presentation.appName ?: "Monitored app",
-                testPreview = presentation.testPreview,
                 guidedDemo = presentation.guidedDemo
             )
 
@@ -124,11 +121,7 @@ internal fun FrictionAlarmScreen(
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text(
-                    when {
-                        presentation.guidedDemo -> "SIMULATED SESSION DURATION"
-                        presentation.testPreview -> "SELECTED PREVIEW DURATION"
-                        else -> "CONFIRMED ACTIVE DURATION"
-                    },
+                    if (presentation.guidedDemo) "SIMULATED SESSION DURATION" else "CONFIRMED ACTIVE DURATION",
                     color = AlarmAmber,
                     style = InterventionMetricLabelStyle
                 )
@@ -139,11 +132,9 @@ internal fun FrictionAlarmScreen(
                     lineHeight = 44.sp,
                     fontWeight = FontWeight.Bold
                 )
-                if (presentation.testPreview || presentation.guidedDemo) {
+                if (presentation.guidedDemo) {
                     Text(
-                        if (presentation.guidedDemo) {
-                            "Simulated duration for the Guided Demo; this is not a detected session."
-                        } else "This is the selected test stage, not a measured scrolling session.",
+                        "Simulated duration for the Guided Demo; this is not a detected session.",
                         color = Muted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
@@ -176,11 +167,7 @@ internal fun FrictionAlarmScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    when {
-                        presentation.guidedDemo -> "Guided Demo · Friction Alarm"
-                        presentation.testPreview -> "Friction Alarm Preview"
-                        else -> "Sustained Scrolling Detected"
-                    },
+                    if (presentation.guidedDemo) "Guided Demo · Friction Alarm" else "Sustained Scrolling Detected",
                     color = Ink,
                     fontSize = 20.sp,
                     lineHeight = 25.sp,
@@ -189,8 +176,6 @@ internal fun FrictionAlarmScreen(
                 Text(
                     if (presentation.guidedDemo) {
                         "This is a guided demonstration using simulated session details, not a real detection."
-                    } else if (presentation.testPreview) {
-                        "Preview this 25-minute intervention. No real scrolling session was detected."
                     } else {
                         "Unscroll reached the friction-alarm stage. Take a short pause or choose when to continue."
                     },
@@ -244,8 +229,6 @@ internal fun FrictionAlarmScreen(
             Text(
                 message ?: if (presentation.guidedDemo) {
                     "DEMO ONLY · No real session, usage record, or intervention stage was changed."
-                } else if (presentation.testPreview) {
-                    "This preview does not change session tracking or intervention stages."
                 } else {
                     "Dismissing closes this screen; monitoring continues according to your settings."
                 },
@@ -260,7 +243,7 @@ internal fun FrictionAlarmScreen(
 }
 
 @Composable
-private fun StatusHeader(testPreview: Boolean, guidedDemo: Boolean) {
+private fun StatusHeader(guidedDemo: Boolean) {
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -276,11 +259,7 @@ private fun StatusHeader(testPreview: Boolean, guidedDemo: Boolean) {
             Text("!", color = AlarmAmber, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(
-            when {
-                guidedDemo -> "Guided Demo · Stage 2"
-                testPreview -> "Stage 2 Preview"
-                else -> "Stage 2 Intervention Active"
-            },
+            if (guidedDemo) "Guided Demo · Stage 2" else "Stage 2 Intervention Active",
             Modifier.weight(1f),
             color = AlarmAmber,
             fontSize = 12.sp,
@@ -299,7 +278,7 @@ private fun StatusHeader(testPreview: Boolean, guidedDemo: Boolean) {
 }
 
 @Composable
-private fun AppIdentity(appName: String, testPreview: Boolean, guidedDemo: Boolean) {
+private fun AppIdentity(appName: String, guidedDemo: Boolean) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -309,19 +288,13 @@ private fun AppIdentity(appName: String, testPreview: Boolean, guidedDemo: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(appName, color = Ink, style = CardTitleStyle.copy(fontWeight = FontWeight.Bold))
             Text(
-                when {
-                    guidedDemo -> "Simulated app identity · demo only"
-                    testPreview -> "Example identity · preview only"
-                    else -> "Sustained scrolling session"
-                },
+                if (guidedDemo) "Simulated app identity · demo only" else "Sustained scrolling session",
                 color = Muted,
                 style = InterventionIdentitySubtitleStyle
             )
         }
         if (guidedDemo) {
             Pill("DEMO", AlarmBlueTint, AlarmBlue)
-        } else if (testPreview) {
-            Pill("PREVIEW", CycleRedTint, CycleRed)
         }
     }
 }

@@ -42,7 +42,6 @@ internal fun SettingsScreen(
     onToggleMonitoring: () -> Unit,
     onConfigChange: (DetectionConfig) -> Unit,
     onMonitoredAppsChange: (Set<String>) -> Unit,
-    onTestIntervention: (app.unscroll.ui.alerts.InterventionStage) -> Unit,
     guidedDemoState: GuidedDemoSessionState,
     guidedDemoElapsedMillis: Long,
     onStartGuidedDemo: () -> Unit,
@@ -174,7 +173,6 @@ internal fun SettingsScreen(
         SettingsAdvancedSection(
             config = config,
             onConfigChange = onConfigChange,
-            onTestIntervention = onTestIntervention,
             guidedDemoState = guidedDemoState,
             guidedDemoElapsedMillis = guidedDemoElapsedMillis,
             onStartGuidedDemo = onStartGuidedDemo,

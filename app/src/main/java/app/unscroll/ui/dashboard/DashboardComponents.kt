@@ -44,6 +44,7 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
     val mobileBytes = snapshot?.mobileBytesFor(monitoredAppKeys)
     val wifiBytes = snapshot?.wifiBytesFor(monitoredAppKeys)
     val mobileCap = monitoredAppKeys.sumOf(config::mobileCapFor)
+    val wifiCap = config.wifiDailyCapMb
     val mobileCapBytes = mobileCap * 1024L * 1024L
     val mobileProgress = mobileBytes?.takeIf { mobileCap > 0 }?.let {
         (it.toDouble() / mobileCapBytes).toFloat()
@@ -54,13 +55,17 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
         if (exceeded > 0L) "0 MB remaining · ${formatUsage(exceeded)} over"
         else "${formatUsage(remaining)} remaining"
     }
+    val wifiRemaining = wifiBytes?.let { used ->
+        val remainingBytes = wifiCap.toLong() * 1024L * 1024L - used
+        if (remainingBytes >= 0L) "${formatUsage(remainingBytes)} remaining"
+        else "0 MB remaining · ${formatUsage(-remainingBytes)} over"
+    } ?: "Usage unavailable"
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BudgetCard(
             title = "Mobile Data",
             amount = mobileBytes?.let(::formatUsage) ?: "—",
             detail = mobileRemaining ?: if (monitoredAppKeys.isEmpty()) "No apps selected" else "$mobileCap MB daily mobile budget",
-            networkLabel = if (monitoredAppKeys.isEmpty()) "Select apps in Settings" else "Combined active app budgets: $mobileCap MB/day",
             progress = mobileProgress,
             icon = "cellular",
             accent = DashboardBlue,
@@ -70,9 +75,8 @@ internal fun NetworkBudgets(config: BudgetConfig, snapshot: UsageSnapshot?, moni
         BudgetCard(
             title = "Wi-Fi Data",
             amount = wifiBytes?.let(::formatUsage) ?: "—",
-            detail = "No Wi-Fi budget",
-            networkLabel = "Today's Wi-Fi total",
-            progress = null,
+            detail = "$wifiRemaining · Wi-Fi budget $wifiCap MB",
+            progress = wifiBytes?.let { (it.toDouble() / (wifiCap * 1024.0 * 1024.0)).toFloat() },
             icon = "wifi",
             accent = Teal,
             iconBackground = DashboardMintTint,
@@ -88,7 +92,6 @@ private fun BudgetCard(
     title: String,
     amount: String,
     detail: String,
-    networkLabel: String,
     progress: Float?,
     icon: String,
     accent: Color,
@@ -105,7 +108,7 @@ private fun BudgetCard(
                 SettingsGlyph(icon, accent, Modifier.size(minOf(18.dp, UnscrollDimensions.StandardIconSize)))
             }
             Text(
-                progress?.let { "${(it * 100).toInt()}% cap" } ?: "Usage only",
+                progress?.let { "${(it * 100).toInt()}%" } ?: "Usage only",
                 color = if (progress != null) accent else Muted,
                 style = SmallLabelStyle.copy(fontWeight = FontWeight.Medium)
             )
@@ -122,7 +125,6 @@ private fun BudgetCard(
         )
         Text(detail, color = Muted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (progress != null) ProgressTrack(progress, accent = accent, height = 6.dp)
-        Text(networkLabel, color = Muted, style = SmallLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

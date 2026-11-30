@@ -246,7 +246,17 @@ class UsageMonitoringService : Service() {
                 "MonitoringPreferences.updateSession(sessionMinutes=${update.sessionMinutes}, " +
                     "sessionActive=${update.active}, sampledAtWallMs=$now)"
             )
-            MonitoringPreferences.updateSession(this, update.sessionMinutes, update.active, now)
+            val countingSession =
+                update.active &&
+                    update.classification == NetworkActivityClassification.ACTIVE &&
+                    update.state.activeRunConfirmed
+            MonitoringPreferences.updateSession(
+                this,
+                update.sessionMinutes,
+                update.active,
+                countingSession,
+                now
+            )
 
             val remindersCanPost = SessionAlertNotifier.canPostNotifications(this)
             val monitoringStatus = when {

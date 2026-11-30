@@ -99,9 +99,11 @@ internal fun HomeHeader() {
 internal fun HomeDashboardContent(
     modifier: Modifier = Modifier,
     monitoring: Boolean,
+    sessionActive: Boolean,
+    sessionCounting: Boolean,
+    sessionMinutes: Int,
     monitoringStatus: String,
     onToggleMonitoring: () -> Unit,
-    usageMessage: String,
     refreshingUsage: Boolean,
     onRefreshUsage: () -> Unit,
     hasUsageAccess: Boolean,
@@ -112,7 +114,6 @@ internal fun HomeDashboardContent(
     usageSnapshot: UsageSnapshot?,
     selectedFilter: Int,
     onFilter: (Int) -> Unit,
-    onTakeBreak: () -> Unit
 ) {
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -121,7 +122,7 @@ internal fun HomeDashboardContent(
         DashboardHeroSection(
             monitoring, monitoringStatus, hasUsageAccess, onToggleMonitoring, onOpenSettings
         )
-        EstimatedScrollingCard()
+        DoomscrollImpactCard(usageSnapshot, monitoredAppKeys, monitoring, sessionActive, sessionCounting, sessionMinutes)
         NetworkBudgets(budgetConfig, usageSnapshot, monitoredAppKeys)
         MonitoredApps(
             config = budgetConfig,
@@ -131,113 +132,8 @@ internal fun HomeDashboardContent(
             onFilter = onFilter,
             onOpenSettings = onOpenSettings,
             onManageAll = onOpenBudgets,
-            usageMessage = usageMessage,
             refreshingUsage = refreshingUsage,
             onRefreshUsage = onRefreshUsage
         )
-        BreatherCard(onTakeBreak)
-    }
-}
-
-@Composable
-internal fun BreathingPlantGlyph() {
-    Canvas(Modifier.size(32.dp)) {
-        val stem = 1.7.dp.toPx()
-        val centerX = size.width * 0.5f
-        drawLine(Teal, androidx.compose.ui.geometry.Offset(centerX, size.height * 0.82f), androidx.compose.ui.geometry.Offset(centerX, size.height * 0.32f), stem, cap = StrokeCap.Round)
-        drawOval(Teal, topLeft = androidx.compose.ui.geometry.Offset(centerX - size.width * 0.28f, size.height * 0.19f), size = androidx.compose.ui.geometry.Size(size.width * 0.27f, size.height * 0.19f))
-        drawOval(HomeBlue, topLeft = androidx.compose.ui.geometry.Offset(centerX + size.width * 0.02f, size.height * 0.38f), size = androidx.compose.ui.geometry.Size(size.width * 0.27f, size.height * 0.19f))
-    }
-}
-
-@Composable
-private fun EstimatedScrollingCard() {
-    Column(
-        Modifier.fillMaxWidth().clip(UnscrollDimensions.SummaryCardShape).background(CardSurface)
-            .border(1.dp, SubtleBorder, UnscrollDimensions.SummaryCardShape)
-            .padding(UnscrollDimensions.CardContentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ImpactGlyph()
-                Text("Doomscroll Impact", color = Ink, style = CardTitleStyle)
-            }
-            HomePill("Daily threshold N/A", HomeAmberTint, HomeAmber)
-        }
-        Box(Modifier.size(154.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(144.dp)) {
-                val stroke = 13.dp.toPx()
-                drawArc(HomeBlueTint, -90f, 360f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
-                drawArc(HomeAmber, -90f, 76f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
-                drawArc(HomeBlue, 2f, 130f, false, style = Stroke(width = stroke, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    "PASSIVE FLOW",
-                    color = Muted,
-                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-                )
-                Text(
-                    "N/A",
-                    modifier = Modifier.semantics {
-                        contentDescription = "Scrolling-time estimate unavailable"
-                    },
-                    color = Ink,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 40.sp
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ClockGlyph()
-                    Text("Today", color = Muted, style = SmallLabelStyle)
-                }
-            }
-        }
-        Text("Estimated Scrolling Time", color = Ink, style = SectionHeadingStyle)
-        Text(
-            "A daily estimate is not available yet.",
-            color = Muted,
-            style = SupportingTextStyle,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun HomePill(text: String, background: Color, foreground: Color) {
-    Surface(color = background, shape = CircleShape) {
-        Text(text, color = foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-    }
-}
-
-@Composable
-private fun BreatherCard(onTakeBreak: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(UnscrollDimensions.StandardCardShape).background(HomeBlueTint)
-            .border(1.dp, SubtleBorder, UnscrollDimensions.StandardCardShape)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(HomeMintTint), contentAlignment = Alignment.Center) {
-            BreathingPlantGlyph()
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Take a 5-minute breather", color = Ink, style = CardTitleStyle)
-            Text("Pause, breathe, then return with intention.", color = Muted, style = SupportingTextStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Button(
-            onClick = onTakeBreak,
-            modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
-            shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 9.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HomeBlue, contentColor = OnPrimary)
-        ) { Text("Start", style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)) }
     }
 }

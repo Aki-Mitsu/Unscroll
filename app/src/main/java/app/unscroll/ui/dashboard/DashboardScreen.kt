@@ -83,11 +83,11 @@ internal fun Dashboard() {
     var budgetConfig by remember { mutableStateOf(BudgetPreferences.load(context)) }
     var monitoredAppKeys by remember { mutableStateOf(MonitoredAppsPreferences.enabledKeys(context)) }
     var usageSnapshot by remember { mutableStateOf<UsageSnapshot?>(null) }
-    var usageMessage by remember { mutableStateOf("Checking Android network totals…") }
     var monitoringStatus by remember { mutableStateOf(MonitoringPreferences.status(context)) }
     var monitoring by remember { mutableStateOf(isMonitoringServiceForeground(context)) }
     var sessionMinutes by remember { mutableIntStateOf(MonitoringPreferences.sessionMinutes(context)) }
     var sessionActive by remember { mutableStateOf(MonitoringPreferences.isActive(context)) }
+    var sessionCounting by remember { mutableStateOf(MonitoringPreferences.isCounting(context)) }
     var refreshingUsage by remember { mutableStateOf(false) }
     var showUsageOnboarding by remember {
         mutableStateOf(
@@ -156,24 +156,14 @@ internal fun Dashboard() {
         if (refreshingUsage) return
         if (!NetworkUsageRepository.hasUsageAccess(context)) {
             usageSnapshot = null
-            usageMessage = "Usage Access is required"
             return
         }
         refreshingUsage = true
-        usageMessage = "Loading today's readings…"
         executor.execute {
             val result = runCatching { NetworkUsageRepository.queryToday(context) }
             Handler(Looper.getMainLooper()).post {
                 val snapshot = result.getOrNull()
                 usageSnapshot = snapshot
-                usageMessage = when {
-                    snapshot == null -> "Check Usage Access and this phone's network statistics support"
-                    snapshot.apps.isEmpty() -> "No apps selected. Turn one on in Settings to monitor usage."
-                    !snapshot.hasInstalledApps -> "Install TikTok, Instagram, or Facebook to read usage"
-                    !snapshot.mobileAvailable || !snapshot.wifiAvailable ->
-                        "Some network totals aren't available on this phone"
-                    else -> "Mobile totals combine all SIMs; compare the same SIM and day in Android Settings"
-                }
                 refreshingUsage = false
             }
         }
@@ -199,6 +189,7 @@ internal fun Dashboard() {
                 reconcileMonitoringState(refreshStatus = true)
                 sessionMinutes = MonitoringPreferences.sessionMinutes(context)
                 sessionActive = MonitoringPreferences.isActive(context)
+                sessionCounting = MonitoringPreferences.isCounting(context)
                 SessionDiagnostics.log(
                     context,
                     "dashboard state source=on_resume sessionActive=$sessionActive sessionMinutes=$sessionMinutes"
@@ -222,6 +213,7 @@ internal fun Dashboard() {
                 reconcileMonitoringState(refreshStatus = true)
                 sessionMinutes = MonitoringPreferences.sessionMinutes(context)
                 sessionActive = MonitoringPreferences.isActive(context)
+                sessionCounting = MonitoringPreferences.isCounting(context)
                 SessionDiagnostics.log(
                     context,
                     "dashboard state source=sample_broadcast sessionActive=$sessionActive sessionMinutes=$sessionMinutes"
@@ -400,9 +392,11 @@ internal fun Dashboard() {
                 else -> HomeDashboardContent(
                     modifier = Modifier.weight(1f),
                     monitoring = monitoring,
+                    sessionActive = sessionActive,
+                    sessionCounting = sessionCounting,
+                    sessionMinutes = sessionMinutes,
                     monitoringStatus = monitoringStatus,
                     onToggleMonitoring = ::toggleMonitoring,
-                    usageMessage = usageMessage,
                     refreshingUsage = refreshingUsage,
                     onRefreshUsage = ::refreshUsage,
                     hasUsageAccess = NetworkUsageRepository.hasUsageAccess(context),
@@ -413,7 +407,6 @@ internal fun Dashboard() {
                     usageSnapshot = usageSnapshot,
                     selectedFilter = selectedFilter,
                     onFilter = { selectedFilter = it },
-                    onTakeBreak = { showBreakIntervention = true }
                 )
             }
             if (activeIntervention == null && !showEditBudgets) {

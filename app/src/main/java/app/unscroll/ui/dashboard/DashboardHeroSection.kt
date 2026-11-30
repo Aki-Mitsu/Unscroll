@@ -58,83 +58,61 @@ internal fun DashboardHeroSection(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(HomeBlueTint),
-                    contentAlignment = Alignment.Center
-                ) { BreathingPlantGlyph() }
-                Text(
-                    "Unscroll",
-                    modifier = Modifier.weight(1f),
-                    color = Ink,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Surface(
+                modifier = Modifier.clip(CircleShape)
+                    .clickable(
+                        onClickLabel = if (monitoring) "Pause monitoring" else "Resume monitoring",
+                        onClick = onToggleMonitoring
+                    ),
+                color = if (monitoring) HomeMintTint else SurfaceContainerLow,
+                shape = CircleShape,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (monitoring) Teal.copy(alpha = 0.28f) else Outline.copy(alpha = 0.65f)
                 )
+            ) {
+                Row(
+                    Modifier.padding(start = 11.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        Modifier.size(8.dp).clip(CircleShape)
+                            .background(if (monitoring) Teal else Muted)
+                    )
+                    Text(
+                        if (monitoring) "Active" else "Paused",
+                        color = if (monitoring) Teal else Muted,
+                        style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Surface(
+                        color = Color.White.copy(alpha = 0.65f),
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            if (monitoring) "Pause" else "Resume",
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            color = if (monitoring) Teal else Ink,
+                            style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                }
             }
             WifiNetworkLabel(showNetworkPrefix = true)
         }
         Text(
-            "Uses network activity as a general signal of app use, not exact screen time.",
+            if (monitoring) {
+                "Monitoring is active. Pause to stop session tracking and reminders."
+            } else {
+                "Monitoring is paused. Resume to track selected apps and session reminders."
+            },
             color = Muted,
             style = SupportingTextStyle.copy(lineHeight = 13.sp),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-
-        Surface(
-            modifier = Modifier.clip(CircleShape)
-                .clickable(
-                    onClickLabel = if (monitoring) "Pause monitoring" else "Resume monitoring",
-                    onClick = onToggleMonitoring
-                ),
-            color = if (monitoring) HomeMintTint else SurfaceContainerLow,
-            shape = CircleShape,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (monitoring) Teal.copy(alpha = 0.28f) else Outline.copy(alpha = 0.65f)
-            )
-        ) {
-            Row(
-                Modifier.padding(start = 11.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    Modifier.size(8.dp).clip(CircleShape)
-                        .background(if (monitoring) Teal else Muted)
-                )
-                Text(
-                    if (monitoring) "Active" else "Paused",
-                    color = if (monitoring) Teal else Muted,
-                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Surface(
-                    color = Color.White.copy(alpha = 0.65f),
-                    shape = CircleShape
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            if (monitoring) "Pause" else "Resume",
-                            color = if (monitoring) Teal else Ink,
-                            style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                        MonitoringChevron(color = if (monitoring) Teal else Ink)
-                    }
-                }
-            }
-        }
 
         if (!hasUsageAccess) {
             Surface(
@@ -170,11 +148,6 @@ internal fun DashboardHeroSection(
             )
         }
     }
-}
-
-@Composable
-private fun MonitoringChevron(color: Color) {
-    SettingsGlyph("expand", color, Modifier.size(10.dp))
 }
 
 @Composable

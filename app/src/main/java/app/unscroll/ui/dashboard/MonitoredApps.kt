@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 private data class AppTarget(val name: String, val key: String)
 
@@ -48,11 +47,13 @@ internal fun MonitoredApps(
     onFilter: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onManageAll: () -> Unit,
-    usageMessage: String,
     refreshingUsage: Boolean,
     onRefreshUsage: () -> Unit
 ) {
     val selectedTargets = monitoredTargets.filter { it.key in monitoredAppKeys }
+    val combinedMobileBytes = snapshot?.mobileBytesFor(monitoredAppKeys)
+    val combinedMobileCapMb = monitoredAppKeys.sumOf(config::mobileCapFor)
+    val combinedWifiBytes = snapshot?.wifiBytesFor(monitoredAppKeys)
 
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(
@@ -68,7 +69,6 @@ internal fun MonitoredApps(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            SurfaceBadge(selectedTargets.size.toString())
             Text(
                 "Manage All",
                 color = HomeLinkBlue,
@@ -80,7 +80,7 @@ internal fun MonitoredApps(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceContainerLow)
                 .border(1.dp, Outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).padding(3.dp)
         ) {
-            listOf("All", "Mobile", "Wi-Fi").forEachIndexed { index, label ->
+            listOf("Mobile", "Wi-Fi").forEachIndexed { index, label ->
                 val selected = filter == index
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
@@ -94,7 +94,7 @@ internal fun MonitoredApps(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                usageMessage,
+                if (filter == 1) "Today's Wi-Fi usage" else "Today's cellular data usage",
                 color = Muted,
                 style = SupportingTextStyle,
                 maxLines = 1,
@@ -108,6 +108,20 @@ internal fun MonitoredApps(
                 modifier = Modifier.clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !refreshingUsage, onClick = onRefreshUsage).padding(5.dp)
             )
+        }
+        when {
+            filter == 0 && combinedMobileBytes != null && combinedMobileCapMb > 0 ->
+                CombinedNetworkBudgetSummary(
+                    title = "Combined mobile budget",
+                    usedBytes = combinedMobileBytes,
+                    capMb = combinedMobileCapMb
+                )
+            filter == 1 && combinedWifiBytes != null ->
+                CombinedNetworkBudgetSummary(
+                    title = "Combined Wi-Fi budget",
+                    usedBytes = combinedWifiBytes,
+                    capMb = config.wifiDailyCapMb
+                )
         }
         if (selectedTargets.isEmpty()) {
             Text(
@@ -124,6 +138,7 @@ internal fun MonitoredApps(
                 target = target,
                 reading = reading,
                 mobileCapMb = config.mobileCapFor(target.key),
+                wifiCapMb = config.wifiDailyCapMb,
                 filter = filter
             )
         }
@@ -139,9 +154,24 @@ internal fun MonitoredApps(
 }
 
 @Composable
-private fun SurfaceBadge(label: String) {
-    Box(Modifier.size(22.dp).clip(CircleShape).background(HomeLinkTint), contentAlignment = Alignment.Center) {
-        Text(label, color = HomeLinkBlue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+private fun CombinedNetworkBudgetSummary(title: String, usedBytes: Long, capMb: Int) {
+    val capBytes = capMb.coerceAtLeast(0) * 1024L * 1024L
+    val progress = if (capBytes > 0L) usedBytes.toFloat() / capBytes else 0f
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(CardSurface)
+            .border(1.dp, SubtleBorder, RoundedCornerShape(11.dp))
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, color = Ink, style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
+            Text(
+                "${formatUsage(usedBytes)} / $capMb MB",
+                color = if (progress >= 1f) HomeBudgetAmber else HomeLinkBlue,
+                style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+            )
+        }
+        HomeProgressTrack(progress, if (progress >= 1f) HomeBudgetAmber else HomeLinkBlue)
     }
 }
 
@@ -150,6 +180,7 @@ private fun AppDetailCard(
     target: AppTarget,
     reading: MonitoredAppUsage?,
     mobileCapMb: Int,
+    wifiCapMb: Int,
     filter: Int
 ) {
     val mobileBytes = reading?.mobileBytes
@@ -157,15 +188,16 @@ private fun AppDetailCard(
     val capBytes = mobileCapMb.coerceAtLeast(0) * 1024L * 1024L
     val mobileRemaining = mobileBytes?.let { (capBytes - it).coerceAtLeast(0L) }
     val mobileExceeded = mobileBytes?.let { (it - capBytes).coerceAtLeast(0L) }
-    val progress = if (filter != 2 && mobileBytes != null && mobileCapMb > 0) {
-        (mobileBytes.toDouble() / capBytes).toFloat()
-    } else null
-    val highlightedLabel = if (filter == 2) "Wi-Fi used" else "Mobile used"
-    val appAccent = when (target.key) {
-        BudgetConfig.TIKTOK -> Color(0xFFA16207)
-        BudgetConfig.FACEBOOK -> Teal
-        else -> HomeLinkBlue
+    val wifiCapBytes = wifiCapMb.coerceAtLeast(0) * 1024L * 1024L
+    val progress = when {
+        filter == 0 && mobileBytes != null && mobileCapMb > 0 ->
+            (mobileBytes.toDouble() / capBytes).toFloat()
+        filter == 1 && wifiBytes != null && wifiCapMb > 0 ->
+            (wifiBytes.toDouble() / wifiCapBytes).toFloat()
+        else -> null
     }
+    val highlightedLabel = if (filter == 1) "Wi-Fi used" else "Mobile used"
+    val appAccent = monitoredAppAccent(target.key)
     val status = when {
         reading?.installed == false -> "Not installed"
         reading == null -> "Unavailable"
@@ -174,8 +206,8 @@ private fun AppDetailCard(
     val budgetAndBreakdown = when {
         reading == null -> "Usage unavailable"
         reading.installed == false -> "Not installed"
-        filter == 2 && wifiBytes == null -> "Wi-Fi usage unavailable · no budget"
-        filter == 2 -> "Wi-Fi usage only · no budget"
+        filter == 1 && wifiBytes == null -> "Wi-Fi usage unavailable"
+        filter == 1 -> "Included in combined Wi-Fi budget"
         mobileBytes == null -> "Mobile usage unavailable"
         mobileExceeded != null && mobileExceeded > 0L ->
             "Mobile left 0 MB · ${formatUsage(mobileExceeded)} over"
@@ -183,8 +215,8 @@ private fun AppDetailCard(
     }
     val statusColor = if (reading?.installed == true) Teal else Muted
     val usageSummary = when {
-        filter == 2 && wifiBytes != null -> formatUsage(wifiBytes)
-        filter == 2 -> "Unavailable"
+        filter == 1 && wifiBytes != null -> formatUsage(wifiBytes)
+        filter == 1 -> "Unavailable"
         mobileBytes != null -> formatUsage(mobileBytes)
         else -> "Unavailable"
     }
@@ -196,10 +228,10 @@ private fun AppDetailCard(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(HomeLinkTint),
+                Modifier.size(38.dp).clip(RoundedCornerShape(UnscrollDimensions.IconContainerCornerRadius)).background(appAccent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                SettingsAppGlyph(target.name, target.key, HomeLinkBlue, Modifier.size(32.dp))
+                SettingsAppGlyph(target.name, target.key, appAccent, Modifier.size(32.dp))
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -228,7 +260,7 @@ private fun AppDetailCard(
             )
         }
         Text(
-            if (filter == 2) "Wi-Fi usage is tracked separately without a budget"
+            if (filter == 1) "Share of combined Wi-Fi limit · $wifiCapMb MB/day"
             else "Daily mobile budget: $mobileCapMb MB",
             color = Muted,
             style = SmallLabelStyle

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
@@ -186,13 +187,6 @@ private fun UsageImpactCard(
             sessionMinutes = sessionMinutes,
             enabledMinutes = enabledInterventionMinutes
         )
-        InterventionTimeline(
-            monitoring = monitoring,
-            sessionActive = sessionActive,
-            sessionCounting = sessionCounting,
-            sessionMinutes = sessionMinutes,
-            enabledMinutes = enabledInterventionMinutes
-        )
     }
 }
 
@@ -233,13 +227,13 @@ private fun CircularInterventionTimer(
         else -> "$elapsedMinutes minutes"
     }
     Box(
-        Modifier.size(154.dp).semantics {
+        Modifier.size(186.dp).semantics {
             contentDescription = "Intervention timer $timerDescription. $status"
         },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(144.dp)) {
-            val stroke = 13.dp.toPx()
+        Canvas(Modifier.size(176.dp)) {
+            val stroke = 14.dp.toPx()
             val gapDegrees = 8f
             if (stages.isEmpty()) {
                 drawArc(HomeBlueTint, -90f, 360f, false, style = Stroke(width = stroke))
@@ -256,20 +250,20 @@ private fun CircularInterventionTimer(
             }
         }
         Column(
+            modifier = Modifier.width(126.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                "INTERVENTION\nTIMER",
+                "INTERVENTION TIMER",
                 color = Muted,
                 style = SmallLabelStyle.copy(
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.2.sp,
-                    lineHeight = 13.sp
+                    letterSpacing = 0.1.sp
                 ),
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 softWrap = false
             )
             Text(
@@ -280,7 +274,14 @@ private fun CircularInterventionTimer(
                 lineHeight = 38.sp
             )
             if (monitoring && sessionActive) Text("min", color = Muted, style = SmallLabelStyle)
-            Text(status, color = Muted, style = SmallLabelStyle)
+            Text(
+                status,
+                color = Muted,
+                style = SmallLabelStyle.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                softWrap = true
+            )
         }
     }
 }

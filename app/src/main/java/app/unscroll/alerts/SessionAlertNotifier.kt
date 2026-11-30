@@ -19,10 +19,12 @@ import app.unscroll.ui.alerts.InterventionIntent
 
 internal object SessionAlertNotifier {
     private const val CHANNEL_ID = "unscroll_session_alerts"
+    private const val FRICTION_CHANNEL_ID = "unscroll_friction_alarm_v1"
+    private const val BREAK_CHANNEL_ID = "unscroll_full_break_v1"
     private const val TEST_NOTIFICATION_BASE = 680
     private const val REQUEST_SNOOZE_BASE = 780
 
-    fun canPostNotifications(context: Context): Boolean {
+    fun canPostNotifications(context: Context, stageKey: String? = null): Boolean {
         if (
             Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
@@ -35,8 +37,8 @@ internal object SessionAlertNotifier {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !manager.areNotificationsEnabled()) {
             return false
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = manager.getNotificationChannel(CHANNEL_ID)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && stageKey != null) {
+            val channel = manager.getNotificationChannel(notificationChannelId(stageKey))
             if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
                 return false
             }
@@ -46,9 +48,9 @@ internal object SessionAlertNotifier {
 
     /** Existing production entry point; session thresholds and callers remain unchanged. */
     fun show(context: Context, stage: String, minutes: Int): Boolean {
-        if (!AlertPreferences.enabled(context, stage) || !canPostNotifications(context)) return false
+        if (!AlertPreferences.enabled(context, stage) || !canPostNotifications(context, stage)) return false
         val manager = context.getSystemService(NotificationManager::class.java)
-        ensureChannel(manager)
+        ensureChannel(manager, stage)
 
         val intervention = stage.toInterventionStage()
         val openIntent = Intent(context, MainActivity::class.java)
@@ -76,7 +78,7 @@ internal object SessionAlertNotifier {
         val notificationId = SESSION_NOTIFICATION_BASE + minutes
         manager.notify(
             notificationId,
-            NotificationCompat.Builder(context, CHANNEL_ID)
+            NotificationCompat.Builder(context, notificationChannelId(stage))
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle(
                     if (stage == AlertPreferences.GENTLE_REMINDER) "Unscroll · 15m"
@@ -94,14 +96,17 @@ internal object SessionAlertNotifier {
         return true
     }
 
-    /** Immediate manual preview for the notification-only first stage. */
-    fun showTestGentleReminder(context: Context): Boolean {
-        if (!canPostNotifications(context)) return false
+    /** Posts an immediate test notification that opens the selected intervention preview. */
+    fun showTestIntervention(context: Context, stage: InterventionStage): Boolean {
+        if (!canPostNotifications(context, stage.preferenceKey())) return false
         return runCatching {
-            postTestNotification(context, InterventionStage.GENTLE_REMINDER)
+            postTestNotification(context, stage)
             true
         }.getOrDefault(false)
     }
+
+    fun showTestGentleReminder(context: Context): Boolean =
+        showTestIntervention(context, InterventionStage.GENTLE_REMINDER)
 
     /** Schedule an inexact, user-requested five-minute snooze without exact-alarm access. */
     fun scheduleSnooze(
@@ -110,7 +115,7 @@ internal object SessionAlertNotifier {
         testPreview: Boolean,
         delayMillis: Long = SNOOZE_DELAY_MILLIS
     ): Boolean {
-        if (!canPostNotifications(context)) return false
+        if (!canPostNotifications(context, stage.preferenceKey())) return false
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AlertNotificationReceiver::class.java)
             .setAction(AlertNotificationReceiver.ACTION_SHOW_INTERVENTION)
@@ -134,9 +139,9 @@ internal object SessionAlertNotifier {
 
     fun showSnoozed(context: Context, stageId: String?, testPreview: Boolean): Boolean {
         val stage = InterventionStage.fromId(stageId) ?: return false
-        if (!canPostNotifications(context)) return false
+        val key = stage.preferenceKey()
+        if (!canPostNotifications(context, key)) return false
         if (!testPreview) {
-            val key = stage.preferenceKey()
             return show(context, key, stage.minutes)
         }
         return runCatching {
@@ -147,7 +152,7 @@ internal object SessionAlertNotifier {
 
     private fun postTestNotification(context: Context, stage: InterventionStage) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        ensureChannel(manager)
+        ensureChannel(manager, stage.preferenceKey())
         val notificationId = TEST_NOTIFICATION_BASE + stage.ordinal
         val openIntent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -168,7 +173,7 @@ internal object SessionAlertNotifier {
         }
         manager.notify(
             notificationId,
-            NotificationCompat.Builder(context, CHANNEL_ID)
+            NotificationCompat.Builder(context, notificationChannelId(stage.preferenceKey()))
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle(title)
                 .setContentText(body)
@@ -182,16 +187,37 @@ internal object SessionAlertNotifier {
         )
     }
 
-    private fun ensureChannel(manager: NotificationManager) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "Session reminders",
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = "Reminders based on detected app sessions" }
-            )
-        }
+    private fun ensureChannel(manager: NotificationManager, stageKey: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val isFrictionAlarm = stageKey == AlertPreferences.FOCUS_ALARM
+        val isFullBreak = stageKey == AlertPreferences.BREAK_PROMPT
+        manager.createNotificationChannel(
+            NotificationChannel(
+                notificationChannelId(stageKey),
+                when {
+                    isFrictionAlarm -> "Friction alarm"
+                    isFullBreak -> "Full break prompts"
+                    else -> "Session reminders"
+                },
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = when {
+                    isFrictionAlarm -> "Sound and vibration alerts for sustained app sessions"
+                    isFullBreak -> "Break prompts for sustained app sessions"
+                    else -> "Gentle reminders based on detected app sessions"
+                }
+                if (isFrictionAlarm || isFullBreak) {
+                    enableVibration(true)
+                    setVibrationPattern(longArrayOf(0, 220, 120, 220))
+                }
+            }
+        )
+    }
+
+    private fun notificationChannelId(stageKey: String?): String = when (stageKey) {
+        AlertPreferences.FOCUS_ALARM -> FRICTION_CHANNEL_ID
+        AlertPreferences.BREAK_PROMPT -> BREAK_CHANNEL_ID
+        else -> CHANNEL_ID
     }
 
     private fun dismissIntent(context: Context, notificationId: Int): PendingIntent =

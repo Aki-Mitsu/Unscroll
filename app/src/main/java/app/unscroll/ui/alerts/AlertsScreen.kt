@@ -132,22 +132,44 @@ internal fun TestNotificationCard() {
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("Test notification", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text("Check notification delivery. Android may delay the reminder under battery restrictions.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Test notification", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Check notification delivery. Android may delay the reminder under battery restrictions.",
+            color = Muted,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                 .background(Card).border(1.dp, Outline.copy(alpha = .35f), RoundedCornerShape(13.dp))
-                .padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 reminderFeedback ?: if (reminderAt > System.currentTimeMillis()) "Test reminder is scheduled." else "No test reminder is scheduled.",
                 color = Ink,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (reminderAt > System.currentTimeMillis()) {
+                Button(
+                    onClick = {
+                        AlertNotificationReceiver.cancel(context)
+                        reminderFeedback = "Test reminder canceled."
+                        refreshReminder()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE8EDFF),
+                        contentColor = PrimaryActionBlue
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text("Cancel scheduled reminder", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
                 Button(
                     onClick = {
                         if (
@@ -161,22 +183,11 @@ internal fun TestNotificationCard() {
                             scheduleAndRefresh()
                         }
                     },
-                    modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
+                    modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
                     shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryActionBlue, contentColor = Color.White),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 4.dp)
-                ) { Text("Remind in 1 min", fontSize = 10.sp) }
-                if (reminderAt > System.currentTimeMillis()) {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            AlertNotificationReceiver.cancel(context)
-                            reminderFeedback = "Test reminder canceled."
-                            refreshReminder()
-                        },
-                        modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text("Cancel", color = PrimaryActionBlue, fontSize = 10.sp) }
-                }
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) { Text("Remind in 1 min", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

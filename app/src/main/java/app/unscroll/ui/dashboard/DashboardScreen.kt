@@ -381,18 +381,18 @@ internal fun Dashboard() {
                         refreshUsage()
                     },
                     onTestIntervention = { stage ->
-                        if (stage == InterventionStage.GENTLE_REMINDER) {
-                            if (!SessionAlertNotifier.showTestGentleReminder(context)) {
-                                Toast.makeText(
-                                    context,
-                                    "Test reminder not delivered. Allow notifications and enable the Session reminders channel.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else {
-                                Toast.makeText(context, "Test reminder posted.", Toast.LENGTH_SHORT).show()
-                            }
+                        if (!SessionAlertNotifier.showTestIntervention(context, stage)) {
+                            Toast.makeText(
+                                context,
+                                "Test alert not delivered. Allow notifications and enable the matching Unscroll intervention channel.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         } else {
-                            activeIntervention = InterventionPresentation.preview(stage)
+                            Toast.makeText(
+                                context,
+                                "Test alert posted. Tap it to open the intervention preview.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 )

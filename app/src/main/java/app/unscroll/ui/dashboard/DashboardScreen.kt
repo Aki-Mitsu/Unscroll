@@ -402,8 +402,6 @@ internal fun Dashboard() {
                     monitoring = monitoring,
                     monitoringStatus = monitoringStatus,
                     onToggleMonitoring = ::toggleMonitoring,
-                    sessionMinutes = sessionMinutes,
-                    sessionActive = sessionActive,
                     usageMessage = usageMessage,
                     refreshingUsage = refreshingUsage,
                     onRefreshUsage = ::refreshUsage,
@@ -439,7 +437,7 @@ private fun isMonitoringServiceForeground(context: Context): Boolean {
 }
 
 @Composable
-private fun TopBar(paused: Boolean) {
+private fun TopBar() {
     Row(
         Modifier.fillMaxWidth().background(Canvas)
             .drawBehind { drawLine(Outline, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 0.5.dp.toPx()) }
@@ -460,7 +458,7 @@ private fun TopBar(paused: Boolean) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WifiNetworkLabel(paused)
+            WifiNetworkLabel()
 
         }
     }

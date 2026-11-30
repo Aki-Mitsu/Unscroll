@@ -42,12 +42,13 @@ import app.unscroll.ui.theme.GreenContainer
 import app.unscroll.ui.theme.OnGreenContainer
 
 @Composable
-internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = false) {
+internal fun WifiNetworkLabel(showNetworkPrefix: Boolean = false) {
     val context = LocalContext.current
     var hasLocationPermission by remember {
         mutableStateOf(context.hasWifiNamePermission())
     }
     var isWifiConnected by remember { mutableStateOf(false) }
+    var isCellularConnected by remember { mutableStateOf(false) }
     var wifiName by remember { mutableStateOf<String?>(null) }
     var wifiBand by remember { mutableStateOf<String?>(null) }
     var showPermissionInfo by remember { mutableStateOf(false) }
@@ -66,7 +67,10 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
         fun updateNetwork(capabilities: NetworkCapabilities?) {
             val connectedToWifi =
                 capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val connectedToCellular =
+                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
             isWifiConnected = connectedToWifi
+            isCellularConnected = connectedToCellular
             val wifiInfo = if (
                 connectedToWifi &&
                 hasLocationPermission &&
@@ -78,30 +82,29 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
             wifiBand = wifiInfo?.frequency?.let(::wifiBandLabel)
         }
 
-        fun handleLost() {
-            isWifiConnected = false
-            wifiName = null
-            wifiBand = null
+        fun refreshActiveNetwork() {
+            updateNetwork(
+                connectivityManager.activeNetwork?.let(connectivityManager::getNetworkCapabilities)
+            )
         }
 
         val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            createLocationAwareCallback(::updateNetwork, ::handleLost)
+            createLocationAwareCallback({ refreshActiveNetwork() }, { refreshActiveNetwork() })
         } else {
             object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = refreshActiveNetwork()
+
                 override fun onCapabilitiesChanged(
                     network: Network,
                     networkCapabilities: NetworkCapabilities
-                ) = updateNetwork(networkCapabilities)
+                ) = refreshActiveNetwork()
 
-                override fun onLost(network: Network) = handleLost()
+                override fun onLost(network: Network) = refreshActiveNetwork()
             }
         }
 
         try {
-            val activeNetwork = connectivityManager.activeNetwork
-            updateNetwork(
-                activeNetwork?.let(connectivityManager::getNetworkCapabilities)
-            )
+            refreshActiveNetwork()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 connectivityManager.registerDefaultNetworkCallback(callback)
             } else {
@@ -114,6 +117,7 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
             }
         } catch (_: SecurityException) {
             isWifiConnected = false
+            isCellularConnected = false
             wifiName = null
             wifiBand = null
         }
@@ -128,7 +132,7 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
         color = if (showNetworkPrefix) HomeBlueTint else GreenContainer,
         shape = if (showNetworkPrefix) CircleShape else androidx.compose.ui.graphics.RectangleShape,
         modifier = Modifier.clickable {
-            if (!hasLocationPermission) showPermissionInfo = true
+            if (isWifiConnected && !hasLocationPermission) showPermissionInfo = true
         }
     ) {
         Row(
@@ -139,15 +143,20 @@ internal fun WifiNetworkLabel(paused: Boolean, showNetworkPrefix: Boolean = fals
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            SettingsGlyph("wifi", labelColor, Modifier.size(18.dp))
+            if (isWifiConnected || isCellularConnected) {
+                SettingsGlyph(
+                    if (isWifiConnected) "wifi" else "cellular",
+                    labelColor,
+                    Modifier.size(18.dp)
+                )
+            }
             Text(
                 text = when {
-                    paused -> "Paused"
-                    !isWifiConnected -> "Not on Wi-Fi"
-                    showNetworkPrefix && wifiName != null ->
+                    isWifiConnected && showNetworkPrefix && wifiName != null ->
                         "Wi-Fi: $wifiName" + (wifiBand?.let { " ($it)" } ?: "")
-                    showNetworkPrefix -> "Wi-Fi connected"
-                    else -> wifiName ?: "Wi-Fi connected"
+                    isWifiConnected -> "Wi-Fi connected"
+                    isCellularConnected -> "Cellular Data"
+                    else -> "No Connection"
                 },
                 modifier = Modifier
                     .widthIn(max = 128.dp)

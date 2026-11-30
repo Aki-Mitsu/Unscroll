@@ -79,7 +79,7 @@ internal fun DashboardHeroSection(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            WifiNetworkLabel(paused = false, showNetworkPrefix = true)
+            WifiNetworkLabel(showNetworkPrefix = true)
         }
         Text(
             "Uses network activity as a general signal of app use, not exact screen time.",

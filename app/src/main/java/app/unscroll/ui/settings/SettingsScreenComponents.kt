@@ -125,38 +125,35 @@ internal fun MonitoringStatusCard(
                     Text("Monitoring Status", color = Ink, style = CardTitleStyle)
                     Text(if (monitoring) "Running automatically" else "Monitoring is paused", color = Muted, style = SupportingTextStyle)
                 }
-                SettingsBadge(if (monitoring) "ACTIVE" else "PAUSED", monitoring)
+                Button(
+                    onClick = onToggle,
+                    modifier = Modifier.height(32.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (monitoring) SettingsBlueTint else SettingsBlue,
+                        contentColor = if (monitoring) SettingsBlue else Color.White
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 1.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SettingsGlyph(if (monitoring) "pause" else "play", if (monitoring) SettingsBlue else Color.White, Modifier.size(10.dp))
+                        Text(if (monitoring) "Pause" else "Resume", style = SmallLabelStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                    }
+                }
+            }
+            val detail = when {
+                sessionActive -> "Network-confirmed active time: $sessionMinutes min"
+                monitoring && status.isNotBlank() -> status
+                !monitoring -> "Unscroll isn't checking selected apps right now."
+                else -> "Unscroll checks selected social apps in the background."
             }
             Text(
-                when {
-                    !monitoring -> "Monitoring is paused. Resume it whenever you're ready."
-                    sessionActive -> "Network-confirmed active time: $sessionMinutes min"
-                    status.isNotBlank() -> status
-                    else -> "Unscroll checks selected social apps in the background."
-                },
+                detail,
                 color = Muted,
                 style = SupportingTextStyle.copy(lineHeight = 14.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(SubtleDivider))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(
-                    onClick = onToggle,
-                    modifier = Modifier.height(UnscrollDimensions.PrimaryButtonHeight),
-                    shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (monitoring) SettingsBlueTint else SettingsBlue,
-                        contentColor = if (monitoring) SettingsBlue else Color.White
-                    ),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SettingsGlyph(if (monitoring) "pause" else "play", if (monitoring) SettingsBlue else Color.White, Modifier.size(12.dp))
-                        Text(if (monitoring) "Pause Monitoring" else "Resume Monitoring", style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold))
-                    }
-                }
-            }
         }
     }
 }

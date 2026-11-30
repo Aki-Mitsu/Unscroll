@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -152,9 +151,13 @@ internal fun SettingsScreen(
                 SettingsPermissionRow(
                     icon = "battery",
                     title = "Battery Optimization",
-                    description = "Android battery restrictions may affect background monitoring.",
-                    status = if (batteryUnrestricted) "Unrestricted" else "Needs attention",
-                    granted = batteryUnrestricted,
+                    description = "Battery controls vary by phone; Android reports explicit background restrictions.",
+                    status = when {
+                        batteryUnrestricted -> "Unrestricted"
+                        backgroundUsageAllowed -> "System managed"
+                        else -> "Needs attention"
+                    },
+                    granted = batteryUnrestricted || backgroundUsageAllowed,
                     actionLabel = "Manage Settings",
                     warning = true,
                     onManage = { context.openBatteryOptimizationSettings() }
@@ -179,17 +182,17 @@ internal fun SettingsScreen(
 private fun Context.loadMonitoredApps() = listOf(
     MonitoredAppSetting(
         MonitoredAppsPreferences.TIKTOK, "TikTok",
-        "Short-form video feed", Color(0xFF111827),
+        "Short-form video feed", app.unscroll.ui.dashboard.monitoredAppAccent(MonitoredAppsPreferences.TIKTOK),
         MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.TIKTOK)
     ),
     MonitoredAppSetting(
         MonitoredAppsPreferences.INSTAGRAM, "Instagram",
-        "Reels & main feed", Color(0xFF9B4DCA),
+        "Reels & main feed", app.unscroll.ui.dashboard.monitoredAppAccent(MonitoredAppsPreferences.INSTAGRAM),
         MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.INSTAGRAM)
     ),
     MonitoredAppSetting(
         MonitoredAppsPreferences.FACEBOOK, "Facebook",
-        "Watch & newsfeed", Color(0xFF2563EB),
+        "Watch & newsfeed", app.unscroll.ui.dashboard.monitoredAppAccent(MonitoredAppsPreferences.FACEBOOK),
         MonitoredAppsPreferences.isEnabled(this, MonitoredAppsPreferences.FACEBOOK)
     )
 )

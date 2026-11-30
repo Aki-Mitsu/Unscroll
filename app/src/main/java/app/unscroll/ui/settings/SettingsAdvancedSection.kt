@@ -60,19 +60,21 @@ internal fun SettingsAdvancedSection(
             SettingsCard {
                 SettingsControl(
                     "Sampling interval",
-                    "How often usage should be checked",
+                    "Keep shorter than the idle gap",
                     "${config.samplingIntervalSeconds} sec",
                     canDecrease = config.samplingIntervalSeconds > 15,
-                    canIncrease = config.samplingIntervalSeconds < 300,
+                    canIncrease = config.samplingIntervalSeconds < 300 &&
+                        config.samplingIntervalSeconds + 15 < config.idleGapMinutes * 60,
                     onDecrease = { onConfigChange(config.copy(samplingIntervalSeconds = config.samplingIntervalSeconds - 15)) },
                     onIncrease = { onConfigChange(config.copy(samplingIntervalSeconds = config.samplingIntervalSeconds + 15)) }
                 )
                 SettingsDivider()
                 SettingsControl(
                     "Idle gap reset",
-                    "Quiet time needed to end a session",
+                    "Must stay longer than the sampling interval",
                     "${config.idleGapMinutes} min",
-                    canDecrease = config.idleGapMinutes > 1,
+                    canDecrease = config.idleGapMinutes > 1 &&
+                        config.samplingIntervalSeconds < (config.idleGapMinutes - 1) * 60,
                     canIncrease = config.idleGapMinutes < 15,
                     onDecrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes - 1)) },
                     onIncrease = { onConfigChange(config.copy(idleGapMinutes = config.idleGapMinutes + 1)) }
@@ -107,7 +109,7 @@ private fun InterventionTestControls(onTest: (InterventionStage) -> Unit) {
         ) {
             Text("Intervention Tests", color = Ink, style = CardTitleStyle)
             Text(
-                "Preview and test Unscroll's three intervention experiences. These manual tests do not represent an actual detected scrolling session.",
+                "Send a test notification now, then tap it to open the preview. This does not wait for 25 or 35 minutes or change a real session.",
                 color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp)
             )
             InterventionStage.entries.forEach { stage ->

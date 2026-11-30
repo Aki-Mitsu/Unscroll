@@ -62,11 +62,12 @@ internal fun Context.openUsageAccessSettings() {
 }
 
 internal fun Context.openBatteryOptimizationSettings() {
-    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    if (!startSystemActivity(intent)) {
-        startSystemActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
-        )
+    val appSettings = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.parse("package:$packageName")
+    )
+    if (!startSystemActivity(appSettings)) {
+        startSystemActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 }
 

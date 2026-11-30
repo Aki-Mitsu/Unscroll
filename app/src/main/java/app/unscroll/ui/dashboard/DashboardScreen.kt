@@ -15,8 +15,13 @@ import app.unscroll.data.local.preferences.MonitoringPreferences
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
 import app.unscroll.data.local.preferences.OnboardingPreferences
 import app.unscroll.alerts.SessionAlertNotifier
+import app.unscroll.alerts.GuidedDemoNotifications
+import app.unscroll.alerts.GuidedDemoSession
+import app.unscroll.alerts.GuidedDemoSessionState
 import app.unscroll.ui.alerts.InterventionStage
 import app.unscroll.ui.alerts.InterventionPresentation
+import app.unscroll.ui.alerts.GuidedDemoTimeline
+import app.unscroll.ui.alerts.InterventionIntent
 import app.unscroll.ui.alerts.FrictionAlarmScreen
 import app.unscroll.ui.alerts.FullBreakScreen
 import app.unscroll.MainActivity
@@ -61,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,12 +105,43 @@ internal fun Dashboard() {
     }
     var showBreakIntervention by remember { mutableStateOf(false) }
     var activeIntervention by remember { mutableStateOf<InterventionPresentation?>(null) }
+    var guidedDemoState by remember { mutableStateOf(GuidedDemoSession.load(context)) }
+    var guidedDemoElapsedMillis by remember { mutableLongStateOf(guidedDemoState.elapsedMillis()) }
     var selectedNav by remember { mutableIntStateOf(0) }
     val mainActivity = context as? MainActivity
     val launchIntent = mainActivity?.launchIntent
 
+    LaunchedEffect(guidedDemoState.runId, guidedDemoState.active) {
+        if (guidedDemoState.active) {
+            while (true) {
+                val current = GuidedDemoSession.load(context)
+                if (!current.active) {
+                    guidedDemoState = current
+                    break
+                }
+                val elapsed = current.elapsedMillis()
+                guidedDemoElapsedMillis = elapsed
+                GuidedDemoTimeline.dueStages(elapsed, current.attemptedStagesMask).forEach { stage ->
+                    val error = GuidedDemoNotifications.post(context, current.runId, stage)
+                    guidedDemoState = GuidedDemoSession.markAttempt(context, stage, error)
+                    if (error != null) {
+                        Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+                    }
+                }
+                if (!guidedDemoState.active) {
+                    guidedDemoElapsedMillis = GuidedDemoTimeline.TOTAL_DURATION_MILLIS
+                    break
+                }
+                kotlinx.coroutines.delay(250L)
+            }
+        }
+    }
+
     LaunchedEffect(launchIntent) {
         val incoming = launchIntent ?: return@LaunchedEffect
+        val isGuidedDemo = incoming.getBooleanExtra(InterventionIntent.EXTRA_GUIDED_DEMO, false)
+        val demoRunId = incoming.getLongExtra(InterventionIntent.EXTRA_GUIDED_DEMO_RUN_ID, 0L)
+        val validDemoRun = isGuidedDemo && GuidedDemoSession.matchesRun(context, demoRunId)
         val stage = InterventionStage.fromId(
             incoming.getStringExtra(SessionAlertNotifier.EXTRA_INTERVENTION_STAGE)
         )
@@ -113,11 +150,30 @@ internal fun Dashboard() {
             false
         )
         val routedStage = stage ?: if (legacyBreakIntent) InterventionStage.FULL_BREAK else null
-        if (routedStage == InterventionStage.GENTLE_REMINDER) {
+        if (isGuidedDemo && !validDemoRun) {
+            Toast.makeText(context, "This Guided Demo has been stopped or reset.", Toast.LENGTH_LONG).show()
+        } else if (routedStage == InterventionStage.GENTLE_REMINDER) {
             selectedNav = 0
+            if (validDemoRun) {
+                activeIntervention = null
+                Toast.makeText(
+                    context,
+                    "Guided Demo · Gentle Reminder · simulated 15-minute session",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         } else if (routedStage != null) {
             val testPreview = incoming.getBooleanExtra(SessionAlertNotifier.EXTRA_TEST_PREVIEW, false)
-            activeIntervention = if (testPreview) {
+            activeIntervention = if (validDemoRun) {
+                InterventionPresentation(
+                    stage = routedStage,
+                    testPreview = false,
+                    appName = "TikTok (DEMO)",
+                    sessionDurationMillis = routedStage.minutes * 60_000L,
+                    networkBytes = null,
+                    guidedDemo = true
+                )
+            } else if (testPreview) {
                 InterventionPresentation.preview(routedStage)
             } else {
                 InterventionPresentation(
@@ -300,11 +356,19 @@ internal fun Dashboard() {
                         presentation = intervention,
                         onTakePause = { showBreakIntervention = true },
                         onSnooze = {
-                            val scheduled = SessionAlertNotifier.scheduleSnooze(
-                                context,
-                                intervention.stage,
-                                intervention.testPreview
-                            )
+                            val scheduled = if (intervention.guidedDemo) {
+                                GuidedDemoNotifications.scheduleSnooze(
+                                    context,
+                                    guidedDemoState.runId,
+                                    intervention.stage
+                                )
+                            } else {
+                                SessionAlertNotifier.scheduleSnooze(
+                                    context,
+                                    intervention.stage,
+                                    intervention.testPreview
+                                )
+                            }
                             if (scheduled) Toast.makeText(
                                 context,
                                 "Snoozed for about 5 minutes. Android may delay delivery.",
@@ -318,11 +382,19 @@ internal fun Dashboard() {
                         modifier = Modifier.weight(1f),
                         presentation = intervention,
                         onSnooze = {
-                            val scheduled = SessionAlertNotifier.scheduleSnooze(
-                                context,
-                                intervention.stage,
-                                intervention.testPreview
-                            )
+                            val scheduled = if (intervention.guidedDemo) {
+                                GuidedDemoNotifications.scheduleSnooze(
+                                    context,
+                                    guidedDemoState.runId,
+                                    intervention.stage
+                                )
+                            } else {
+                                SessionAlertNotifier.scheduleSnooze(
+                                    context,
+                                    intervention.stage,
+                                    intervention.testPreview
+                                )
+                            }
                             if (scheduled) Toast.makeText(
                                 context,
                                 "Snoozed for about 5 minutes. Android may delay delivery.",
@@ -394,6 +466,20 @@ internal fun Dashboard() {
                                 Toast.LENGTH_LONG
                             ).show()
                         }
+                    },
+                    guidedDemoState = guidedDemoState,
+                    guidedDemoElapsedMillis = guidedDemoElapsedMillis,
+                    onStartGuidedDemo = {
+                        if (!guidedDemoState.active) {
+                            GuidedDemoNotifications.cancelAll(context)
+                            guidedDemoState = GuidedDemoSession.start(context)
+                            guidedDemoElapsedMillis = 0L
+                        }
+                    },
+                    onStopGuidedDemo = {
+                        guidedDemoState = GuidedDemoSession.stop(context)
+                        guidedDemoElapsedMillis = 0L
+                        if (activeIntervention?.guidedDemo == true) activeIntervention = null
                     }
                 )
                 else -> HomeDashboardContent(

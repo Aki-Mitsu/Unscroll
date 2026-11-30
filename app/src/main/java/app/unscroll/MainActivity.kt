@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.unscroll.ui.alerts.InterventionIntent
+import app.unscroll.alerts.GuidedDemoSession
 import app.unscroll.ui.dashboard.Dashboard
 import app.unscroll.ui.theme.UnscrollTheme
 
@@ -22,9 +23,16 @@ class MainActivity : ComponentActivity() {
                 removeExtra(InterventionIntent.EXTRA_INTERVENTION_STAGE)
                 removeExtra(InterventionIntent.EXTRA_TEST_PREVIEW)
                 removeExtra(InterventionIntent.EXTRA_SHOW_BREAK_INTERVENTION)
+                removeExtra(InterventionIntent.EXTRA_GUIDED_DEMO)
+                removeExtra(InterventionIntent.EXTRA_GUIDED_DEMO_RUN_ID)
             }
             setIntent(clearedIntent)
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) GuidedDemoSession.interrupt(this)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

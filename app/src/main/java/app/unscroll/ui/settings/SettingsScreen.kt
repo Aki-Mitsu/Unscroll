@@ -5,6 +5,7 @@ import android.os.Build
 import app.unscroll.ui.alerts.AlertPreferencesSection
 import app.unscroll.domain.detection.DetectionConfig
 import app.unscroll.data.local.preferences.MonitoredAppsPreferences
+import app.unscroll.alerts.GuidedDemoSessionState
 import app.unscroll.ui.theme.UnscrollDimensions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,7 +42,11 @@ internal fun SettingsScreen(
     onToggleMonitoring: () -> Unit,
     onConfigChange: (DetectionConfig) -> Unit,
     onMonitoredAppsChange: (Set<String>) -> Unit,
-    onTestIntervention: (app.unscroll.ui.alerts.InterventionStage) -> Unit
+    onTestIntervention: (app.unscroll.ui.alerts.InterventionStage) -> Unit,
+    guidedDemoState: GuidedDemoSessionState,
+    guidedDemoElapsedMillis: Long,
+    onStartGuidedDemo: () -> Unit,
+    onStopGuidedDemo: () -> Unit
 ) {
     val context = LocalContext.current
     var usageAccessGranted by remember { mutableStateOf(false) }
@@ -169,7 +174,11 @@ internal fun SettingsScreen(
         SettingsAdvancedSection(
             config = config,
             onConfigChange = onConfigChange,
-            onTestIntervention = onTestIntervention
+            onTestIntervention = onTestIntervention,
+            guidedDemoState = guidedDemoState,
+            guidedDemoElapsedMillis = guidedDemoElapsedMillis,
+            onStartGuidedDemo = onStartGuidedDemo,
+            onStopGuidedDemo = onStopGuidedDemo
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

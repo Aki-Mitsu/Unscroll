@@ -1,6 +1,8 @@
 package app.unscroll.ui.settings
 
 import app.unscroll.domain.detection.DetectionConfig
+import app.unscroll.alerts.GuidedDemoSessionState
+import app.unscroll.ui.alerts.GuidedDemoTimeline
 import app.unscroll.ui.alerts.InterventionStage
 import app.unscroll.ui.alerts.TestNotificationCard
 import app.unscroll.ui.theme.*
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +38,11 @@ import androidx.compose.foundation.layout.size
 internal fun SettingsAdvancedSection(
     config: DetectionConfig,
     onConfigChange: (DetectionConfig) -> Unit,
-    onTestIntervention: (InterventionStage) -> Unit
+    onTestIntervention: (InterventionStage) -> Unit,
+    guidedDemoState: GuidedDemoSessionState,
+    guidedDemoElapsedMillis: Long,
+    onStartGuidedDemo: () -> Unit,
+    onStopGuidedDemo: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -96,6 +103,111 @@ internal fun SettingsAdvancedSection(
             }
             TestNotificationCard()
             InterventionTestControls(onTestIntervention)
+            GuidedDemoControls(
+                state = guidedDemoState,
+                elapsedMillis = guidedDemoElapsedMillis,
+                onStart = onStartGuidedDemo,
+                onStop = onStopGuidedDemo
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuidedDemoControls(
+    state: GuidedDemoSessionState,
+    elapsedMillis: Long,
+    onStart: () -> Unit,
+    onStop: () -> Unit
+) {
+    val stage = GuidedDemoTimeline.currentStage(elapsedMillis, state.attemptedStagesMask)
+    val totalSeconds = (elapsedMillis / 1_000L).coerceIn(0L, 45L)
+    val untilNext = stage?.let {
+        val dueAt = when (it) {
+            InterventionStage.GENTLE_REMINDER -> 15L
+            InterventionStage.FRICTION_ALARM -> 30L
+            InterventionStage.FULL_BREAK -> 45L
+        }
+        (dueAt - totalSeconds).coerceAtLeast(0L)
+    }
+
+    SettingsCard {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Guided Demo Session", color = Ink, style = CardTitleStyle)
+                Text(
+                    "DEMO",
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE8EDFF))
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    color = Color(0xFF2454C6),
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+            Text(
+                "Preview all three intervention experiences in 45 seconds. This is simulated and does not affect real monitoring or session history.",
+                color = Muted, style = SupportingTextStyle.copy(lineHeight = 15.sp)
+            )
+
+            when {
+                state.active -> {
+                    val stageName = stage?.let {
+                        when (it) {
+                            InterventionStage.GENTLE_REMINDER -> "Gentle Reminder"
+                            InterventionStage.FRICTION_ALARM -> "Friction Alarm"
+                            InterventionStage.FULL_BREAK -> "Full Break"
+                        }
+                    } ?: "Finishing demo"
+                    Text(
+                        "Stage ${state.attemptedStagesMask.countOneBits() + 1} of 3 · $stageName" +
+                            (untilNext?.let { " · $it sec" } ?: ""),
+                        color = Ink,
+                        style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    LinearProgressIndicator(
+                        progress = { GuidedDemoTimeline.progress(elapsedMillis) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFF2454C6),
+                        trackColor = Color(0xFFE8EDFF)
+                    )
+                }
+                state.completed -> Text("Demo complete · all three stages were attempted.", color = Ink, style = SmallLabelStyle)
+                state.interrupted -> Text("Previous demo interrupted · no remaining stages were sent.", color = Color(0xFF9A5B00), style = SmallLabelStyle)
+                else -> Text("Ready · notifications will arrive at 15, 30, and 45 seconds.", color = Muted, style = SmallLabelStyle)
+            }
+
+            state.lastError?.let {
+                Text(it, color = Color(0xFF9A5B00), style = SupportingTextStyle)
+            }
+
+            Button(
+                onClick = if (state.active) onStop else if (state.completed || state.interrupted) onStop else onStart,
+                modifier = Modifier.fillMaxWidth().height(UnscrollDimensions.PrimaryButtonHeight),
+                shape = RoundedCornerShape(UnscrollDimensions.ControlCornerRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (state.active) Color(0xFFE8EDFF) else Color(0xFF2454C6),
+                    contentColor = if (state.active) Color(0xFF2454C6) else Color.White
+                )
+            ) {
+                Text(
+                    when {
+                        state.active -> "Stop Guided Demo"
+                        state.completed || state.interrupted -> "Reset Guided Demo"
+                        else -> "Start Guided Demo"
+                    },
+                    style = SmallLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+            Text(
+                "Keep Unscroll open during the short demo. If Android closes the app, the run is marked interrupted when you return.",
+                color = Muted, style = SupportingTextStyle.copy(lineHeight = 14.sp)
+            )
         }
     }
 }

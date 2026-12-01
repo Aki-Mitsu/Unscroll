@@ -103,6 +103,19 @@ internal fun Dashboard() {
                 !OnboardingPreferences.hasSeenUsageAccess(context)
         )
     }
+    var showWelcomeOnboarding by remember {
+        mutableStateOf(
+            !NetworkUsageRepository.hasUsageAccess(context) &&
+                !OnboardingPreferences.hasSeenWelcome(context) &&
+                !OnboardingPreferences.hasSeenUsageAccess(context)
+        )
+    }
+    var showInitialConfiguration by remember {
+        mutableStateOf(
+            !showWelcomeOnboarding && !showUsageOnboarding &&
+                !OnboardingPreferences.hasSeenInitialConfiguration(context)
+        )
+    }
     var showBreakIntervention by remember { mutableStateOf(false) }
     var activeIntervention by remember { mutableStateOf<InterventionPresentation?>(null) }
     var guidedDemoState by remember { mutableStateOf(GuidedDemoSession.load(context)) }
@@ -311,16 +324,72 @@ internal fun Dashboard() {
         }
     }
 
+    if (showWelcomeOnboarding) {
+        app.unscroll.ui.onboarding.WelcomeOnboardingScreen(
+            modifier = Modifier.fillMaxSize().padding(WindowInsets.systemBars.asPaddingValues()),
+            onGetStarted = {
+                OnboardingPreferences.markWelcomeSeen(context)
+                showWelcomeOnboarding = false
+            }
+        )
+        return
+    }
+
     if (showUsageOnboarding) {
         UsageAccessOnboardingScreen(
             modifier = Modifier.fillMaxSize().padding(WindowInsets.systemBars.asPaddingValues()),
+            onBack = {
+                showWelcomeOnboarding = true
+            },
             onSkip = {
                 OnboardingPreferences.markUsageAccessSeen(context)
                 showUsageOnboarding = false
+                showInitialConfiguration = !OnboardingPreferences.hasSeenInitialConfiguration(context)
             },
             onContinue = {
                 OnboardingPreferences.markUsageAccessSeen(context)
                 showUsageOnboarding = false
+                showInitialConfiguration = !OnboardingPreferences.hasSeenInitialConfiguration(context)
+            }
+        )
+        return
+    }
+
+    if (showInitialConfiguration) {
+        app.unscroll.ui.onboarding.InitialConfigurationScreen(
+            modifier = Modifier.fillMaxSize().padding(WindowInsets.systemBars.asPaddingValues()),
+            config = budgetConfig,
+            selectedAppKeys = monitoredAppKeys,
+            onBack = {
+                showInitialConfiguration = false
+                showUsageOnboarding = true
+            },
+            onSkip = {
+                OnboardingPreferences.markInitialConfigurationSeen(context)
+                showInitialConfiguration = false
+            },
+            onSave = { updatedConfig, selectedKeys ->
+                val supportedKeys = selectedKeys.intersect(MonitoredAppsPreferences.allKeys.toSet())
+                BudgetPreferences.save(context, updatedConfig)
+                MonitoredAppsPreferences.allKeys.forEach { key ->
+                    MonitoredAppsPreferences.setEnabled(context, key, key in supportedKeys)
+                }
+                budgetConfig = updatedConfig
+                budgetUpdatedAtMillis = BudgetPreferences.lastUpdatedAtMillis(context)
+                monitoredAppKeys = supportedKeys
+                OnboardingPreferences.markInitialConfigurationSeen(context)
+                showInitialConfiguration = false
+                if (!monitoring) {
+                    if (hasInstalledSelectedApp(context, supportedKeys)) {
+                        toggleMonitoring()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Select an installed app to start monitoring.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }
         )
         return
@@ -491,6 +560,16 @@ internal fun Dashboard() {
 }
 
 private const val SERVICE_STATE_POLL_INTERVAL_MS = 2_000L
+
+private fun hasInstalledSelectedApp(context: Context, selectedKeys: Set<String>): Boolean =
+    selectedKeys.any { key ->
+        MonitoredAppsPreferences.packageNamesFor(key).any { packageName ->
+            runCatching {
+                @Suppress("DEPRECATION")
+                context.packageManager.getApplicationInfo(packageName, 0)
+            }.isSuccess
+        }
+    }
 
 @Suppress("DEPRECATION")
 private fun isMonitoringServiceForeground(context: Context): Boolean {
